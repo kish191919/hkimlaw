@@ -1306,10 +1306,9 @@ def page_contact(t):
     <div class="visit">
       <div class="visit__map">
         <div class="map-fallback">
-          <button class="btn btn--dark btn--sm" type="button" data-map-load data-title="사무실 위치 지도" data-src="https://www.google.com/maps?q={q}&amp;output=embed">{pin}지도 보기</button>
           <a href="https://maps.google.com/?q={q}" target="_blank" rel="noopener">Google 지도에서 열기<span class="sr-only"> (새 창)</span></a>
-          <small>‘지도 보기’를 누르면 Google에서 지도를 불러옵니다.</small>
         </div>
+        <iframe title="사무실 위치 지도" src="https://www.google.com/maps?q={q}&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
       </div>
       <div>
         <dl class="info-list">
@@ -2672,11 +2671,11 @@ def policy_sections(kind, en):
             ("수집하는 정보", "<p><b>상담 신청서에 직접 적어 주시는 정보:</b> 이름, 전화번호, 이메일, 선호 연락 방법과 카카오톡 ID, 현재 계신 곳, 상담 분야, 희망 상담 방식·일시, 상담 내용, 알게 된 경로.</p>"
                               "<p><b>신청서를 보낼 때 함께 남는 정보:</b> 동의 여부와 동의 문구의 판(날짜), 보낸 시각과 페이지, 스팸 방지를 위한 IP 주소의 암호화 요약값(해시). IP 주소 자체는 저장하지 않습니다.</p>"
                               "<p><b>자동으로 남는 정보:</b> 웹 호스팅 업체의 접속 기록(IP 주소, 브라우저 종류, 방문 시각). 이 사이트는 광고용·분석용 쿠키를 쓰지 않습니다. 방문 통계 도구를 넣으면 이 방침을 먼저 고칩니다.</p>"
-                              "<p><b>페이지를 열 때 다른 업체로 가는 정보:</b> 글꼴(Google Fonts, jsDelivr)과 게시글(Supabase)을 불러오면서 브라우저가 이 업체들에 IP 주소와 브라우저 정보를 보냅니다. 저희는 이 업체들로부터 방문자 정보를 받지 않습니다.</p>"),
+                              "<p><b>페이지를 열 때 다른 업체로 가는 정보:</b> 글꼴(Google Fonts, jsDelivr), 게시글(Supabase), 상담 안내 페이지의 지도(Google 지도)를 불러오면서 브라우저가 이 업체들에 IP 주소와 브라우저 정보를 보냅니다. 저희는 이 업체들로부터 방문자 정보를 받지 않습니다.</p>"),
             ("이용 목적", "<ul><li>상담 연락과 일정 조율</li><li>이해충돌 확인(같은 사건의 상대방을 이미 돕고 있지 않은지 확인하는 변호사의 의무)</li><li>문의 기록 관리</li><li>스팸·부정 이용 방지</li></ul>"),
             ("보관 기간", "<p>상담 신청 내용은 받은 날부터 12개월 뒤 삭제합니다. 다만 이해충돌 확인에 필요한 최소 정보(이름, 연락처, 상담 분야, 문의 날짜)는 변호사 윤리 규정에 따라 더 오래 보관할 수 있습니다. 사건을 맡게 되면 의뢰인 파일로 따로 관리합니다. %s</p>" % t),
             ("제3자 제공과 처리 위탁", "<p>개인정보를 팔거나 광고 목적으로 제공하지 않습니다. 사이트 운영을 위해 아래 업체의 서비스를 씁니다.</p>"
-                                     "<ul><li>웹 호스팅: Vercel Inc.(미국)</li><li>데이터베이스(상담 신청서·게시글 저장): Supabase Inc.(미국 서부 데이터센터)</li><li>글꼴: Google Fonts(Google LLC), jsDelivr</li><li>지도: Google 지도(‘지도 보기’를 누를 때만 불러옵니다)</li><li>영상: YouTube(youtube-nocookie, 재생 버튼을 누를 때만 불러옵니다)</li><li>이메일: 사무소 이메일(Google Gmail)로 연락하실 때</li><li>카카오톡: 카카오톡으로 직접 연락하실 때</li></ul>"
+                                     "<ul><li>웹 호스팅: Vercel Inc.(미국)</li><li>데이터베이스(상담 신청서·게시글 저장): Supabase Inc.(미국 서부 데이터센터)</li><li>글꼴: Google Fonts(Google LLC), jsDelivr</li><li>지도: Google 지도(상담 안내 페이지의 ‘오시는 길’에서 불러옵니다)</li><li>영상: YouTube(youtube-nocookie, 재생 버튼을 누를 때만 불러옵니다)</li><li>이메일: 사무소 이메일(Google Gmail)로 연락하실 때</li><li>카카오톡: 카카오톡으로 직접 연락하실 때</li></ul>"
                                      "<p>법원 명령 등 법에 따라 요구될 때에는 필요한 범위에서 제공할 수 있습니다.</p>"),
             ("국외 이전 (한국에서 신청하시는 분께)", "<p>보내 주신 정보는 미국에 있는 서버에 저장되고 로스앤젤레스 사무소에서 처리됩니다. 한국에서 신청하시면 신청서에서 국외 이전 동의를 따로 받습니다.</p>"
                                               "<ul><li>이전받는 곳: Supabase Inc.(데이터베이스), Vercel Inc.(웹 호스팅), Law Offices of Vincent Kim(로스앤젤레스)</li><li>이전 국가: 미국</li><li>이전 항목: 상담 신청서에 적은 내용 전부</li><li>이전 시기와 방법: 신청서를 보낼 때, 암호화된 연결(HTTPS)로</li><li>이용 목적과 보유 기간: 위 ‘이용 목적’과 ‘보관 기간’과 같습니다.</li></ul>"
@@ -2694,11 +2693,11 @@ def policy_sections(kind, en):
             ("Information we collect", "<p><b>Information you give us in the consultation form:</b> name, phone number, email, preferred contact method and KakaoTalk ID, where you are now, practice area, preferred consultation format and time, a description of your matter, and how you heard about us.</p>"
                                        "<p><b>Recorded with your form:</b> whether you gave each consent and which version of the consent text you saw, the time and page, and a one-way hash of your IP address for spam prevention. We do not store the IP address itself.</p>"
                                        "<p><b>Information collected automatically:</b> our web host's server logs (IP address, browser type, time of visit). This site does not use advertising or analytics cookies. If we add a visitor statistics tool, we will update this policy first.</p>"
-                                       "<p><b>Sent to other providers when a page loads:</b> to load fonts (Google Fonts, jsDelivr) and articles (Supabase), your browser sends your IP address and browser details to those providers. We do not receive visitor data from them.</p>"),
+                                       "<p><b>Sent to other providers when a page loads:</b> to load fonts (Google Fonts, jsDelivr), articles (Supabase), and the map on the contact page (Google Maps), your browser sends your IP address and browser details to those providers. We do not receive visitor data from them.</p>"),
             ("How we use it", "<ul><li>To contact you and schedule a consultation</li><li>To check for conflicts of interest, as professional rules require</li><li>To keep a record of inquiries</li><li>To prevent spam and abuse</li></ul>"),
             ("How long we keep it", "<p>We delete consultation requests 12 months after we receive them. Basic details needed for conflict checks (name, contact information, practice area, date of inquiry) may be kept longer as professional rules require. If we take your matter, it becomes part of the client file. %s</p>" % te),
             ("Sharing and service providers", "<p>We do not sell your information or share it for advertising. We use these service providers to run the site:</p>"
-                                              "<ul><li>Web hosting: Vercel Inc. (U.S.)</li><li>Database (consultation requests and articles): Supabase Inc. (U.S. West data center)</li><li>Fonts: Google Fonts (Google LLC), jsDelivr</li><li>Maps: Google Maps (loaded only when you press “Show map”)</li><li>Video: YouTube (youtube-nocookie, loaded only when you press play)</li><li>Email: the office email account (Google Gmail) when you email us</li><li>KakaoTalk: when you contact us there</li></ul>"
+                                              "<ul><li>Web hosting: Vercel Inc. (U.S.)</li><li>Database (consultation requests and articles): Supabase Inc. (U.S. West data center)</li><li>Fonts: Google Fonts (Google LLC), jsDelivr</li><li>Maps: Google Maps (loaded on the contact page’s location section)</li><li>Video: YouTube (youtube-nocookie, loaded only when you press play)</li><li>Email: the office email account (Google Gmail) when you email us</li><li>KakaoTalk: when you contact us there</li></ul>"
                                               "<p>We may disclose information when required by law, such as a court order.</p>"),
             ("Visitors outside the United States", "<p>Information you send is stored on servers in the United States and handled by our Los Angeles office. If you apply from Korea, the form asks for your separate consent to this overseas transfer. You may decline and contact us by phone or email instead.</p>"),
             ("Your choices", "<p>You may ask to see, correct, or delete your information using the contact details below. If we must keep certain information under law or professional rules, we will tell you why. Whether the California Consumer Privacy Act applies %s</p>" % te),

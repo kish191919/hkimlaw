@@ -846,21 +846,6 @@
     b.addEventListener('click', function () { copyLink(); });
   });
 
-  /* ---------- 오시는 길 지도: 누를 때만 Google 지도를 불러온다 ----------
-     개인정보처리방침에 '지도 보기를 누를 때만'이라고 적었으므로, 페이지를 열기만 해서는 Google로 아무것도 가지 않게 한다. */
-  $$('[data-map-load]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      var box = b.closest('.visit__map');
-      if (!box || box.querySelector('iframe')) return;
-      var fr = document.createElement('iframe');
-      fr.title = b.getAttribute('data-title') || '';
-      fr.referrerPolicy = 'no-referrer-when-downgrade';
-      fr.src = b.getAttribute('data-src');
-      box.appendChild(fr);
-      fr.focus();
-    });
-  });
-
   /* ---------- 글 공유 (게시글 상세) ----------
      페이스북·스레드는 각 서비스의 공유 주소를 새 창으로 연다.
      카카오톡 공유 창은 카카오 앱 키(JavaScript SDK)가 있어야 하므로, 휴대폰 기본 공유 창(Web Share)을 열고
