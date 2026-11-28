@@ -574,3 +574,8 @@ html.post-loading [data-live-post] { visibility: hidden; }
 /* 상담 신청서 동의 문구: 개인정보처리방침 링크와 보유 기간 안내 */
 .check a { color: inherit; text-decoration: underline; }
 .agree-note { display: block; margin-top: -4px; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+/* 한국어 신청서: 체크 줄은 한 문장, 목적·항목·보유 기간·거부 권리는 접어 둔다(build.py consent_more) */
+.consent-more { margin-top: -4px; font-size: 14px; line-height: 1.6; color: var(--muted); }
+.consent-more summary { display: inline-flex; align-items: center; min-height: 32px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.consent-more ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.consent-more a { color: inherit; text-decoration: underline; }

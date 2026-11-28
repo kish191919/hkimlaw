@@ -716,7 +716,7 @@
      Supabase 함수 submit_inquiry 로 보낸다(_build/supabase/migrations/004_inquiries.sql). 표에 직접 쓰지 않는다.
      서버가 칸 검사·스팸 방지(숨은 칸 website)·횟수 제한을 다시 한다. 실패하면 쓴 내용을 지우지 않고 전화·이메일을 안내한다.
      CONSENT_VERSION: 동의 문구를 고치면 날짜를 바꾼다(서버에 동의 기록과 함께 남는다). */
-  var CONSENT_VERSION = '2026-11-28';
+  var CONSENT_VERSION = '2026-11-28b';
   var FAIL_MSG = FORM_EN
     ? 'We could not send your request. Please call (213) 703-6828 or email vinkimlaw@gmail.com. Your text is still in the form.'
     : '신청서를 보내지 못했습니다. 쓰신 내용은 그대로 있습니다. 전화 (213) 703-6828 또는 이메일 vinkimlaw@gmail.com으로 연락해 주세요.';

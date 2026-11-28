@@ -4,7 +4,8 @@
    데스크톱·태블릿 화면은 바꾸지 않는다.
 
    원칙
-   1. 섹션 사이 여백·제목·본문 글자를 한 단계 줄여 한 화면에 더 많이 보이게 한다.
+   1. 섹션 사이 여백과 제목은 줄여 한 화면에 더 많이 보이게 하되, 읽는 글자는 줄이지 않는다(본문 17px, 설명 16.5px,
+      작은 글씨 최소 14px. 40~60대 독자 기준, 2026-11-28 파일 끝 '휴대폰 읽기 부담 줄이기').
    2. 같은 모양 카드가 여러 장 이어지는 곳은 세로로 쌓지 않고 옆으로 넘겨 본다(아래 '옆으로 넘기는 카드 줄').
       다음 카드가 화면 오른쪽에 살짝 걸쳐 보이고, 카드 아래 점이 지금 위치를 알려 준다(mockup.js).
       글 목록(게시판, 상황별 안내, 준비 서류, 자주 묻는 질문, 연혁)과 순서대로 읽는 상담 절차 경로는 세로 그대로 둔다.
@@ -25,38 +26,38 @@
   :root { --bleed: 16px; }
 
   /* ---------- 1. 공통 리듬: 여백 · 제목 · 본문 ---------- */
-  body { font-size: 16px; line-height: 1.68; }
+  body { font-size: 17px; line-height: 1.68; }
   .section { padding-block: 52px; }
   .sec-head { margin-bottom: 22px; gap: 10px 20px; }
   .sec-head__title { margin-top: 10px; font-size: 25px; line-height: 1.3; }
-  .sec-head__desc { margin-top: 0; font-size: 15px; line-height: 1.65; }
-  .eyebrow { gap: 10px; font-size: 12px; letter-spacing: .13em; }
+  .sec-head__desc { margin-top: 0; font-size: 16.5px; line-height: 1.65; }
+  .eyebrow { gap: 10px; font-size: 14px; letter-spacing: .13em; }
   .eyebrow::before { width: 20px; }
   .mini-head { margin-bottom: 16px; }
   .sec-title { margin-top: 8px; font-size: 22px; }
-  .mock-memo { margin-top: 18px; padding: 10px 13px; font-size: 12.5px; }
-  .note-line { margin-top: 12px; font-size: 13px; }
-  .disclaim { margin-top: 16px; font-size: 12.5px; line-height: 1.6; }
-  .link-arrow { font-size: 15px; }
+  .mock-memo { margin-top: 18px; padding: 10px 13px; font-size: 14px; }
+  .note-line { margin-top: 12px; font-size: 14px; }
+  .disclaim { margin-top: 16px; font-size: 14px; line-height: 1.6; }
+  .link-arrow { font-size: 16.5px; }
 
   /* '전체 보기' 링크는 제목 아래 따로 한 줄을 쓰지 않고 소제목(eyebrow) 줄 오른쪽에 붙인다 */
   .sec-head:not(.sec-head--sub):has(> .link-arrow) { position: relative; }
-  .sec-head:not(.sec-head--sub) > .link-arrow { position: absolute; top: 0; right: 0; font-size: 13.5px; }
+  .sec-head:not(.sec-head--sub) > .link-arrow { position: absolute; top: 0; right: 0; font-size: 14.5px; }
   .sec-head--sub { flex-wrap: nowrap; margin-bottom: 16px; }
   .sec-head--sub .sec-head__title { font-size: 22px; }
-  .sec-head--sub .link-arrow { flex: none; font-size: 13.5px; }
+  .sec-head--sub .link-arrow { flex: none; font-size: 14.5px; }
 
   /* B안 소제목 */
   .bhead { margin-bottom: 24px; }
-  .bhead__eyebrow { font-size: 12.5px; letter-spacing: .18em; }
+  .bhead__eyebrow { font-size: 14px; letter-spacing: .18em; }
   .bhead__title { margin-top: 8px; font-size: 25px; }
   .bar { width: 36px; margin-top: 12px; }
-  .bhead__desc { margin-top: 12px; font-size: 15px; line-height: 1.65; }
+  .bhead__desc { margin-top: 12px; font-size: 16.5px; line-height: 1.65; }
 
   /* 버튼 두 개는 들어가면 한 줄에 나란히, 안 들어가면 저절로 다음 줄로 */
   .hero__cta, .bhero__cta, .page-hero__actions { gap: 10px; }
   .hero__cta .btn, .bhero__cta .btn, .page-hero__actions .btn, .cta-strip .btn {
-    flex: 1 1 0; min-height: 50px; padding-inline: 14px; font-size: 15.5px;
+    flex: 1 1 0; min-height: 50px; padding-inline: 14px; font-size: 16.5px;
   }
 
   /* 옆으로 넘기는 줄은 화면 끝까지 붙여 '더 있다'는 것이 보이게 한다 */
@@ -106,8 +107,8 @@
   .finder-btn__ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--icon-bg); color: var(--icon-fg); }
   .finder-btn__ic .ic { width: 19px; height: 19px; }
   .finder-btn__txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
-  .finder-btn__txt b { font-size: 15.5px; font-weight: 700; letter-spacing: -.015em; line-height: 1.4; }
-  .finder-btn__txt small { overflow: hidden; font-size: 13px; line-height: 1.45; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
+  .finder-btn__txt b { font-size: 16.5px; font-weight: 700; letter-spacing: -.015em; line-height: 1.4; }
+  .finder-btn__txt small { overflow: hidden; font-size: 14px; line-height: 1.45; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
   /* 목록이 아래에서 올라온다는 뜻으로 위쪽 꺾쇠 */
   .finder-btn__go { flex: none; width: 8px; height: 8px; margin: 4px 4px 0 0; border: solid var(--accent-text); border-width: 1.8px 0 0 1.8px; transform: rotate(45deg); }
   /* 칩이 몇 개 안 되는 묶음(B 추방·구제 트랙)은 접지 않고 줄바꿈해 다 보인다 */
@@ -115,7 +116,7 @@
 
   /* ---------- 1-3. 카드·행 안의 작은 태그 → '·'으로 이은 한 줄 글자 ---------- */
   /* 업무분야 상세 세부 유형 카드의 서식 번호 */
-  .type__forms { display: block; font-size: 13px; line-height: 1.6; color: var(--muted); }
+  .type__forms { display: block; font-size: 14px; line-height: 1.6; color: var(--muted); }
   .type__forms::before { content: "서식"; margin-right: 8px; font-weight: 800; color: var(--accent-text); }
   /* 글자 하나하나는 inline-block이라 서식 번호 사이에서만 줄이 바뀐다. '·'은 앞 번호 끝에 붙여 줄 끝에 남게 한다 */
   .type__forms .chip { display: inline-block; padding: 0; border: 0; border-radius: 0; background: none; font-size: inherit; font-weight: 700; line-height: inherit; color: var(--ink); }
@@ -126,57 +127,57 @@
   .ph-chips .chip:not(:last-child)::after { content: "·"; margin: 0 6px; font-weight: 400; opacity: .6; }
   /* 업무분야 개요 카드의 세부 유형: 알약 대신 점 목록 */
   .hub-card ul { display: grid; gap: 4px; }
-  .hub-card li { position: relative; padding: 0 0 0 14px; border-radius: 0; background: none; font-size: 14px; font-weight: 600; line-height: 1.5; }
+  .hub-card li { position: relative; padding: 0 0 0 14px; border-radius: 0; background: none; font-size: 15.5px; font-weight: 600; line-height: 1.5; }
   .hub-card li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 
   /* ---------- 2. 페이지 머리 ---------- */
   .page-hero { padding-block: 22px 36px; }
   .page-hero .eyebrow { margin-top: 20px; }
   .page-hero__title { margin-top: 12px; font-size: 32px; line-height: 1.2; }
-  .page-hero__lead { margin-top: 14px; font-size: 15.5px; line-height: 1.65; }
+  .page-hero__lead { margin-top: 14px; font-size: 16.5px; line-height: 1.65; }
   .page-hero__actions { margin-top: 22px; }
-  .page-hero__meta { margin-top: 16px; font-size: 13.5px; }
+  .page-hero__meta { margin-top: 16px; font-size: 14.5px; }
   .page-hero__inner { gap: 26px; }
   .ph-card { padding: 18px 18px 16px; }
   .ph-card ul { margin-top: 10px; gap: 8px; }
-  .ph-card li { font-size: 14px; }
+  .ph-card li { font-size: 15.5px; }
   .ph-card__links a { padding: 10px 0; }
   .ph-photo__img img { aspect-ratio: 4 / 3.3; }
-  .subnav a { padding: 13px 12px 11px; font-size: 14px; }
+  .subnav a { padding: 13px 12px 11px; font-size: 15.5px; }
   html.has-subnav { scroll-padding-top: calc(var(--header-h) + 60px); }
 
   /* ---------- 3. 상담 띠 · 신청서 · 연락처 ---------- */
   .cta-strip { padding-block: 36px; }
   .cta-strip__card { gap: 18px; padding: 24px 20px; }
   .cta-strip h2 { font-size: 22px; }
-  .cta-strip p { margin-top: 8px; font-size: 14.5px; }
+  .cta-strip p { margin-top: 8px; font-size: 15.5px; }
   .form-card { padding: 22px 18px; }
   .form-card h3 { font-size: 23px; }
-  .form-card__sub { margin: 4px 0 14px; font-size: 14px; }
+  .form-card__sub { margin: 4px 0 14px; font-size: 15.5px; }
   .form-grid { gap: 12px; }
   .field { gap: 5px; }
-  .field label, fieldset.field legend { font-size: 13.5px; }
+  .field label, fieldset.field legend { font-size: 14.5px; }
   .field input, .field select, .field textarea { padding: 11px 13px; }
   .field textarea { min-height: 100px; }
-  .notice { margin-bottom: 14px; padding: 10px 12px; font-size: 13px; }
-  .check { font-size: 13px; }
+  .notice { margin-bottom: 14px; padding: 10px 12px; font-size: 14px; }
+  .check { font-size: 14px; }
   .contact-list { margin-top: 16px; }
   .contact-list a, .contact-list .row { grid-template-columns: 38px 1fr; gap: 12px; padding: 10px 0; }
   .ic-wrap { width: 38px; height: 38px; }
   .ic-wrap .ic { width: 18px; height: 18px; }
-  .contact-list small { font-size: 12px; }
-  .contact-list strong { font-size: 15.5px; }
+  .contact-list small { font-size: 14px; }
+  .contact-list strong { font-size: 16.5px; }
 
   /* ---------- 4. 자주 묻는 질문 · 상담 절차 ---------- */
-  .faq summary { gap: 14px; padding: 15px 2px; font-size: 16px; }
+  .faq summary { gap: 14px; padding: 15px 2px; font-size: 17px; }
   .faq summary::after { width: 9px; height: 9px; margin-top: 7px; }
-  .faq details p { padding: 0 8px 18px 2px; font-size: 15px; line-height: 1.7; }
+  .faq details p { padding: 0 8px 18px 2px; font-size: 16.5px; line-height: 1.7; }
   .steps-grid { gap: 18px; }
   .step { grid-template-columns: 42px 1fr; gap: 0 14px; }
-  .step__dot { width: 42px; height: 42px; font-size: 16px; }
+  .step__dot { width: 42px; height: 42px; font-size: 17px; }
   .step.is-lit .step__dot { box-shadow: 0 0 0 5px var(--accent-soft); }
   .step h3 { margin-top: 8px; font-size: 17px; }
-  .step p { margin-top: 2px; font-size: 14.5px; line-height: 1.6; }
+  .step p { margin-top: 2px; font-size: 15.5px; line-height: 1.6; }
   .process .step { padding: 16px; }
 
   /* ---------- 5. 푸터 ----------
@@ -185,10 +186,10 @@
      - 연락처: 짧은 전화·카카오톡은 한 줄에 나란히(폭이 모자라면 저절로 줄바꿈), 주소는 한 줄 전체.
      - A의 이민 필수 링크는 두 칸. B는 이미 온라인 미디어·필수 링크가 두 칸이다.
      - 책임 변호사·주소·면책 고지는 광고 규정상 필요해 그대로 두고 글자·여백만 줄인다. */
-  .site-footer { padding-block: 32px 20px; font-size: 14px; line-height: 1.5; }
+  .site-footer { padding-block: 32px 20px; font-size: 15.5px; line-height: 1.5; }
   .footer-grid { gap: 22px; }
   .footer-grid--b { gap: 22px 18px; }
-  .footer-title { margin-bottom: 8px; font-size: 12px; }
+  .footer-title { margin-bottom: 8px; font-size: 14px; }
   .site-footer .logo__mark { width: 40px; height: 40px; }
   .footer-brand > p { display: none; }
   .socials { gap: 8px; margin-top: 14px; }
@@ -199,19 +200,19 @@
   .footer-contact .ic { margin-top: 3px; }
   .footer-links { gap: 6px; }
   html[data-theme="a"] .footer-links { grid-template-columns: 1fr 1fr; column-gap: 16px; }
-  .footer-legal { margin-top: 24px; padding-top: 16px; gap: 6px; font-size: 12.5px; line-height: 1.6; }
+  .footer-legal { margin-top: 24px; padding-top: 16px; gap: 6px; font-size: 14px; line-height: 1.6; }
   .footer-legal nav { gap: 4px 16px; }
   /* 좁은 폭에서 줄이 바뀌면 구분선이 줄 맨 앞에 혼자 남으므로 뺀다(링크는 밑줄로 구분된다) */
   .footer-legal nav .footer-admin { padding-left: 0; border-left: 0; }
-  .footer-legal__disc { font-size: 12px; }
-  .mock-note { margin-top: 4px; padding: 6px 10px; font-size: 12px; line-height: 1.5; }
+  .footer-legal__disc { font-size: 14px; }
+  .mock-note { margin-top: 4px; padding: 6px 10px; font-size: 14px; line-height: 1.5; }
 
   /* =====================================================================
      A안 홈
      ===================================================================== */
   .hero__inner { gap: 26px; padding-block: 36px 22px !important; }
   .hero__title { margin-top: 16px; font-size: 36px; line-height: 1.2; }
-  .hero__lead { margin-top: 16px; font-size: 16px; line-height: 1.65; }
+  .hero__lead { margin-top: 16px; font-size: 17px; line-height: 1.65; }
   .hero__cta { margin-top: 26px; }
   .hero-card { padding: 10px; border-radius: 20px; }
   .hero-card__photo { aspect-ratio: 16 / 11; border-radius: 13px; }
@@ -221,8 +222,8 @@
   .trust__item, .trust__item:first-child { padding: 18px 14px; }
   .trust__item:nth-child(odd) { padding-left: 0; }
   .trust__num { font-size: 36px; }
-  .trust__label { margin-top: 8px; font-size: 13.5px; line-height: 1.5; }
-  .trust__more { padding: 14px 0 16px; font-size: 14px; }
+  .trust__label { margin-top: 8px; font-size: 14.5px; line-height: 1.5; }
+  .trust__more { padding: 14px 0 16px; font-size: 15.5px; }
 
   /* 상황별 바로가기: 옆으로 넘기는 카드(1-1). 아이콘 위 · 꺾쇠 오른쪽 위 · 제목 두 줄 · 설명.
      1분 비자 진단 카드는 줄 맨 끝에 남는다 */
@@ -230,24 +231,24 @@
   .situ__icon { width: 42px; height: 42px; border-radius: 12px; }
   .situ__icon .ic { width: 21px; height: 21px; }
   .situ h3 { margin-top: 4px; font-size: 18px; line-height: 1.38; }
-  .situ p { font-size: 13.5px; line-height: 1.55; }
+  .situ p { font-size: 14.5px; line-height: 1.55; }
   .situ .situ__go { top: 26px; right: 20px; }
 
   /* 비자·서류로 바로 찾기: 칩 대신 '바로 찾기' 버튼 하나(1-2). 아래 칩 줄은 스크립트가 꺼진 경우의 대안 */
   .visa-finder { display: block; margin-top: 18px; }
-  .visa-finder__label { display: block; margin: 0 0 8px; font-size: 13px; }
+  .visa-finder__label { display: block; margin: 0 0 8px; font-size: 14px; }
   .visa-finder__chips {
     display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
     margin-inline: -16px; padding: 0 16px 2px;
   }
   .visa-finder__chips::-webkit-scrollbar { display: none; }
-  .visa-chip { flex: none; padding: 7px 13px; font-size: 14px; }
+  .visa-chip { flex: none; padding: 7px 13px; font-size: 15.5px; }
 
   /* 이민법 소식 · 이달의 문호 */
   .alert a { gap: 4px 12px; padding: 14px 2px; }
-  .alert time { font-size: 13px; line-height: 1.4; }
+  .alert time { font-size: 14px; line-height: 1.4; }
   .alert__body { gap: 6px; }
-  .alert h3 { font-size: 16px; line-height: 1.45; }
+  .alert h3 { font-size: 17px; line-height: 1.45; }
   .alert a > .ic { margin-top: 2px; }
   .news__grid { gap: 22px; }
   .vb-card { padding: 22px 20px 20px; }
@@ -255,22 +256,22 @@
   .vb-card .vb-card__month span { font-size: 20px; }
   .vb-card .eyebrow { margin-top: 14px; }
   .vb-card h3 { margin-top: 6px; font-size: 21px; }
-  .vb-card ul { margin: 14px 0 16px; gap: 6px; font-size: 14px; }
+  .vb-card ul { margin: 14px 0 16px; gap: 6px; font-size: 15.5px; }
   .vb-card li { padding: 9px 12px; }
   .latest__cols { margin-top: 44px; }
   .col-card__body { gap: 8px; padding: 16px 18px 18px; }
-  .col-card__body h3 { font-size: 16.5px; }
+  .col-card__body h3 { font-size: 17px; }
 
   /* 승인 사례: 옆으로 넘겨 보기(1-1). 한 장뿐이면 꽉 차게 */
   .case-grid, .hub-main .case-grid { grid-auto-columns: minmax(84%, 1fr); }
   .case { gap: 10px; padding: 20px 20px 18px; }
   .case h3 { font-size: 18px; }
-  .case p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 14.5px; }
-  .case time { font-size: 13px; }
+  .case p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 15.5px; }
+  .case time { font-size: 14px; }
 
   /* 상담 */
   .consult__grid { gap: 28px; }
-  .consult__desc { margin-top: 12px; font-size: 15px; }
+  .consult__desc { margin-top: 12px; font-size: 16.5px; }
   .consult__more { margin-top: 16px; }
 
   /* =====================================================================
@@ -278,21 +279,21 @@
      ===================================================================== */
   .bhero__inner { margin-top: -40px; padding-bottom: 30px; }
   .bhero__title { margin-top: 14px; font-size: 34px; }
-  .bhero__firm { margin-top: 16px; font-size: 16px; }
-  .bhero__lead { font-size: 15.5px; line-height: 1.65; }
+  .bhero__firm { margin-top: 16px; font-size: 17px; }
+  .bhero__lead { font-size: 16.5px; line-height: 1.65; }
   .bhero__cta { margin-top: 22px; }
   .bhero__phone { margin-top: 20px; }
   .bhero__phone strong { font-size: 24px; }
   .bhero__facts--num li { gap: 4px; padding-block: 12px; }
   .bhero__facts--num strong { font-size: 22px; }
-  .bhero__facts--num li > span { font-size: 12.5px; }
+  .bhero__facts--num li > span { font-size: 14px; }
 
   .intro__grid { gap: 28px; }
-  .intro--home .intro__bio { margin-top: 18px; font-size: 16px; line-height: 1.75; }
+  .intro--home .intro__bio { margin-top: 18px; font-size: 17px; line-height: 1.75; }
   .intro__more { margin-top: 18px; }
   .intro__firm { margin-top: 18px; }
   .intro__sub { margin-top: 24px; }
-  .duty a { padding: 10px 2px; font-size: 15px; }
+  .duty a { padding: 10px 2px; font-size: 16.5px; }
   .intro__call { margin-top: 22px; padding-top: 18px; }
   .intro__call a { font-size: 26px; }
 
@@ -301,8 +302,8 @@
   .pillar__ic { grid-row: auto; width: 44px; height: 44px; border-radius: 13px; }
   .pillar p { grid-column: 1 / -1; }
   .pillar__ic .ic { width: 21px; height: 21px; }
-  .pillar h3 { font-size: 16.5px; }
-  .pillar p { font-size: 14.5px; line-height: 1.6; }
+  .pillar h3 { font-size: 17px; }
+  .pillar p { font-size: 15.5px; line-height: 1.6; }
 
   /* 두 갈래 업무분야: 분야 아래 비자 목록은 칩과 겹치므로 숨긴다.
      칩이 많은 트랙은 '바로 찾기' 버튼 하나로 접고(1-2), 몇 개뿐인 트랙은 줄바꿈해 다 보인다 */
@@ -313,28 +314,28 @@
   .track__hubs a { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; padding: 12px; border-radius: 14px; }
   .track__ic { width: 40px; height: 40px; border-radius: 12px; }
   .track__ic .ic { width: 20px; height: 20px; }
-  .track__hubs b { font-size: 16px; }
-  .track__hubs small { font-size: 13px; }
+  .track__hubs b { font-size: 17px; }
+  .track__hubs small { font-size: 14px; }
   .track__types { display: none; }
-  .track__label { margin-top: 18px; font-size: 12.5px; }
+  .track__label { margin-top: 18px; font-size: 14px; }
   .track__chips { gap: 6px; }
-  .track__chips a { flex: none; padding: 6px 12px; font-size: 13.5px; }
+  .track__chips a { flex: none; padding: 6px 12px; font-size: 14.5px; }
   .track .finder-btn { margin-top: 18px; }
   .track__urgent { margin-top: 18px; gap: 8px 10px; padding: 14px; }
-  .track__urgent p { font-size: 13.5px; }
+  .track__urgent p { font-size: 14.5px; }
   .tracks__quiz { margin-top: 14px; }
 
   /* 이민법 소식 띠 */
   .newsband__head { padding-block: 44px 26px; }
-  .newsband__quote { margin-top: 12px; font-size: 15px; }
+  .newsband__quote { margin-top: 12px; font-size: 16.5px; }
   .ntl-vb { grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; padding: 22px 16px; }
   .ntl-vb > * { grid-column: 2; }
   .ntl-vb .vb__month { grid-column: 1; grid-row: 1 / span 4; font-size: 56px; }
   .ntl-vb .vb__month span { font-size: 18px; }
   .ntl-vb h3 { font-size: 19px; }
-  .ntl-vb .vb__desc { font-size: 13.5px; }
+  .ntl-vb .vb__desc { font-size: 14.5px; }
   .ntl a { min-height: 200px; padding: 20px 18px; }
-  .ntl h3 { font-size: 15.5px; }
+  .ntl h3 { font-size: 16.5px; }
   .newsband__more { padding-block: 18px 22px; }
 
   /* 칼럼 아카이브 */
@@ -344,9 +345,9 @@
   .colarc__by img { width: 44px; height: 44px; }
   .colarc__side .btn { margin-top: 16px; }
   .colrows a { padding: 18px 0; }
-  .colrow__meta { gap: 8px; font-size: 12.5px; }
+  .colrow__meta { gap: 8px; font-size: 14px; }
   .colrows h3 { margin-top: 8px; font-size: 18.5px; }
-  .colrows p { margin-top: 6px; font-size: 14.5px; line-height: 1.6; }
+  .colrows p { margin-top: 6px; font-size: 15.5px; line-height: 1.6; }
 
   /* 승인 사례 이야기 (슬라이드) */
   .stories { padding-block: 52px; }
@@ -355,26 +356,26 @@
   .stories__track { grid-auto-columns: minmax(84%, 1fr); gap: 12px; }
   .sslide { gap: 8px; padding: 20px 18px; }
   .sslide h3 { font-size: 19px; }
-  .sslide__sum { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 14.5px; }
+  .sslide__sum { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 15.5px; }
 
   /* 간단 문의: 카드를 화면 끝까지 넓혀 입력 칸 폭을 확보 */
   .reach__card { margin-inline: -16px; padding: 32px 16px 28px; border-radius: 0; }
   .reach__top { gap: 18px; margin-bottom: 22px; }
-  .reach__lead { margin-top: 12px; font-size: 15px; }
+  .reach__lead { margin-top: 12px; font-size: 16.5px; }
   .reach__info { gap: 12px; }
-  .reach__info span { font-size: 15px; }
+  .reach__info span { font-size: 16.5px; }
 
   .callband { padding-block: 32px; }
   .callband__inner { gap: 16px; }
   .callband h2 { font-size: 22px; }
-  .callband p { font-size: 14.5px; }
+  .callband p { font-size: 15.5px; }
   .callband__tel span { font-size: 19px; }
 
   /* B 영문 홈: 숫자 타일 */
   .ntiles { gap: 10px; }
   .ntile { gap: 8px; padding: 18px 12px; }
   .ntile__num { font-size: 34px; }
-  .ntile__label { font-size: 14px; }
+  .ntile__label { font-size: 15.5px; }
 
   /* =====================================================================
      변호사 소개
@@ -382,142 +383,142 @@
   .greet { gap: 20px; }
   .greet__quote { margin-top: 14px; font-size: 23px; }
   .greet__quote .ic { width: 26px; height: 26px; margin-bottom: 10px; }
-  .greet__body { font-size: 16px; line-height: 1.8; }
+  .greet__body { font-size: 17px; line-height: 1.8; }
   .greet__sign { margin-top: 22px; }
   .career { gap: 30px; }
   .cred div { grid-template-columns: 84px minmax(0, 1fr); gap: 12px; padding: 12px 2px; }
-  .cred dt { font-size: 13px; }
-  .cred dd { font-size: 15px; }
+  .cred dt { font-size: 14px; }
+  .cred dd { font-size: 16.5px; }
   .tl { padding-bottom: 18px; }
-  .tl time { font-size: 14px; }
-  .tl strong { font-size: 16px; }
-  .tl p { font-size: 14px; }
+  .tl time { font-size: 15.5px; }
+  .tl strong { font-size: 17px; }
+  .tl p { font-size: 15.5px; }
 
   /* 일하는 방식: 옆으로 넘기는 카드(1-1). 번호와 제목을 한 줄에 */
   .principle { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 12px; align-items: baseline; padding: 18px; }
-  .principle__no { font-size: 14px; }
+  .principle__no { font-size: 15.5px; }
   .principle h3 { margin-top: 0; font-size: 19px; }
-  .principle p { grid-column: 1 / -1; margin-top: 8px; font-size: 14.5px; }
+  .principle p { grid-column: 1 / -1; margin-top: 8px; font-size: 15.5px; }
 
   /* 방송 · 기고 */
   .media-grid { gap: 28px; }
   .video-card h3 { font-size: 17px; }
-  .video-card p { font-size: 14px; }
-  .video-card__quote { font-size: 15.5px; }
+  .video-card p { font-size: 15.5px; }
+  .video-card__quote { font-size: 16.5px; }
   .video-card__play { width: 60px; height: 60px; }
   .media-more { margin-top: 32px; }
   /* 그 밖의 방송 출연: 옆으로 넘기는 작은 카드(1-1) */
-  .video-card--mini h3 { font-size: 14px; }
+  .video-card--mini h3 { font-size: 15.5px; }
   .press-list { margin-top: 28px; }
   .press-list li { gap: 2px; padding: 12px 2px; }
-  .press-list b { font-size: 12.5px; }
+  .press-list b { font-size: 14px; }
 
   /* 커뮤니티 채널: 옆으로 넘기는 카드(1-1). 아이콘 위, 링크는 카드 맨 아래 */
   .channel { gap: 8px; padding: 18px 18px 16px; border-radius: 18px; }
   .channel__icon { width: 42px; height: 42px; border-radius: 12px; }
   .channel__icon .ic { width: 20px; height: 20px; }
-  .channel h3 { margin-top: 4px; font-size: 16.5px; }
+  .channel h3 { margin-top: 4px; font-size: 17px; }
   .channel__stat { font-size: 24px; }
-  .channel__stat small { font-size: 12.5px; }
-  .channel p:not(.channel__stat) { font-size: 14px; }
-  .channel .link-arrow { padding-top: 6px; font-size: 14px; }
+  .channel__stat small { font-size: 14px; }
+  .channel p:not(.channel__stat) { font-size: 15.5px; }
+  .channel .link-arrow { padding-top: 6px; font-size: 15.5px; }
 
   /* B 소개: 사진을 왼쪽 좁은 칸으로 */
   .profile__grid { gap: 28px; }
   .pcard { display: grid; grid-template-columns: 116px minmax(0, 1fr); }
   .pcard__photo { aspect-ratio: auto; min-height: 100%; }
   .pcard__body { padding: 16px 16px 18px; }
-  .pcard__spec { font-size: 12.5px; }
+  .pcard__spec { font-size: 14px; }
   .pcard__name { margin-top: 2px; font-size: 23px; }
-  .pcard__en { font-size: 13.5px; }
+  .pcard__en { font-size: 14.5px; }
   .pcard__contact { margin: 12px 0 14px; padding-top: 10px; }
-  .pcard__contact a { padding: 4px 0; font-size: 14px; }
-  .pcard .btn { width: 100%; min-height: 44px; padding-inline: 12px; font-size: 15px; }
-  .letter p { font-size: 16px; line-height: 1.8; }
+  .pcard__contact a { padding: 4px 0; font-size: 15.5px; }
+  .pcard .btn { width: 100%; min-height: 44px; padding-inline: 12px; font-size: 16.5px; }
+  .letter p { font-size: 17px; line-height: 1.8; }
   .letter p + p { margin-top: 14px; }
   .letter__hello { font-size: 20px !important; }
   .signature { margin: 26px 0 6px; padding: 18px 0; font-size: 22px; }
   .profile__h { margin-top: 30px; font-size: 17px; }
-  .plist li { padding: 8px 0 8px 20px; font-size: 15px; }
+  .plist li { padding: 8px 0 8px 20px; font-size: 16.5px; }
   .plist li::before { top: 17px; }
   .ph-card--stats { padding: 18px 18px 14px; }
   .ph-stats { margin-top: 10px; }
   .ph-stats > div { padding: 12px 0 10px; }
   .ph-stats > div:nth-child(even) { padding-left: 14px; }
   .ph-stats dd { font-size: 30px; }
-  .ph-stats dt { font-size: 12.5px; }
-  .ph-stats__foot { padding-top: 12px; font-size: 13px; }
+  .ph-stats dt { font-size: 14px; }
+  .ph-stats__foot { padding-top: 12px; font-size: 14px; }
 
   /* =====================================================================
      업무분야 · 업무분야 상세
      ===================================================================== */
   .sit-list a { padding: 13px 2px; }
-  .sit-list strong { font-size: 16px; }
-  .sit-list span { font-size: 13px; }
+  .sit-list strong { font-size: 17px; }
+  .sit-list span { font-size: 14px; }
   /* 네 개의 분야: 옆으로 넘기는 카드(1-1). 세부 유형은 점 목록(1-3) */
   .hub-card { gap: 12px; padding: 20px 18px; border-radius: 20px; }
   .hub-card__icon { width: 44px; height: 44px; border-radius: 13px; }
   .hub-card__icon .ic { width: 22px; height: 22px; }
   .hub-card h3 { font-size: 22px; }
-  .hub-card > p { font-size: 14.5px; line-height: 1.6; }
+  .hub-card > p { font-size: 15.5px; line-height: 1.6; }
   .hub-card__foot { padding-top: 12px; }
   /* 이렇게 채워집니다(세 단계): 한 덩어리 표 대신 단계마다 따로 넘기는 카드 */
   .how { border: 0; border-radius: 0; }
   .how li, .how li + li { padding: 18px; border: 1px solid var(--band-line); border-radius: 18px; }
   .how h3 { margin-top: 6px; font-size: 17px; }
-  .how p { font-size: 14px; }
+  .how p { font-size: 15.5px; }
   /* 비자·서류 이름으로 찾기(A 업무분야): '바로 찾기' 버튼 하나로 접힌다(1-2). 아래는 스크립트가 꺼진 경우 */
   .chips-cloud { gap: 8px; }
-  .chips-cloud a { padding: 7px 13px; border-width: 1px; font-size: 14px; }
+  .chips-cloud a { padding: 7px 13px; border-width: 1px; font-size: 15.5px; }
   /* 비자·서류 번호 타일(B 업무분야): 세 줄로 쌓아 옆으로 넘긴다(1-1) */
   .code { gap: 1px; padding: 12px 10px 11px; border-radius: 12px; }
   .code b { font-size: 18px; }
-  .code span { font-size: 12.5px; line-height: 1.35; }
+  .code span { font-size: 14px; line-height: 1.35; }
   .code small { display: none; }
 
   .hub-sec { padding-top: 32px; }
   .hub-main > section + section, .hub-main > .inline-call + section { margin-top: 44px; }
   .hub-main > .inline-call { margin-top: 28px; }
-  .inline-call { padding: 12px 14px; font-size: 14.5px; }
+  .inline-call { padding: 12px 14px; font-size: 15.5px; }
   .urgent { gap: 10px 14px; margin-bottom: 28px; padding: 16px; }
-  .urgent strong { font-size: 16px; }
-  .urgent p { font-size: 13.5px; }
+  .urgent strong { font-size: 17px; }
+  .urgent p { font-size: 14.5px; }
 
   /* 이런 분께: 상자 대신 줄 목록 */
   .who { gap: 0; border-top: 1px solid var(--line); }
-  .who li { padding: 11px 2px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; font-size: 15px; }
+  .who li { padding: 11px 2px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; font-size: 16.5px; }
   .who .ic { width: 18px; height: 18px; margin-top: 3px; }
 
   /* 세부 유형: 옆으로 넘기는 카드(1-1). 설명은 세 줄 + 더 보기, 서식 번호는 한 줄 글자(1-3).
      비자 칩으로 바로 들어온 유형(:target)은 다 펼치고, 브라우저가 그 카드까지 옆으로 넘겨 보여 준다 */
   .type { gap: 8px; padding: 18px 18px 16px; border-radius: 20px; }
   .type h3 { font-size: 17.5px; }
-  .type p { font-size: 14.5px; line-height: 1.65; }
-  .type .link-arrow { padding-top: 2px; font-size: 14px; }
+  .type p { font-size: 15.5px; line-height: 1.65; }
+  .type .link-arrow { padding-top: 2px; font-size: 15.5px; }
   .type > p.is-clamp:not(.is-open) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .type:target > p.is-clamp { display: block; -webkit-line-clamp: unset; overflow: visible; }
   .type:target > .more-toggle { display: none; }
   .more-toggle {
     display: inline-flex; align-self: flex-start; align-items: center; gap: 4px; margin-top: -4px;
-    font-size: 13.5px; font-weight: 700; color: var(--muted); text-decoration: underline; text-underline-offset: 3px;
+    font-size: 14.5px; font-weight: 700; color: var(--muted); text-decoration: underline; text-underline-offset: 3px;
   }
 
   /* 진행 절차: 옆으로 넘기는 좁은 카드(1-1). 번호 → 제목 → 설명 */
   .flow { gap: 10px; }
   .flow li { padding: 16px 16px 14px; }
   .flow li::before { font-size: 20px; }
-  .flow strong { margin-top: 10px; font-size: 15.5px; }
-  .flow span { margin-top: 4px; font-size: 13.5px; }
+  .flow strong { margin-top: 10px; font-size: 16.5px; }
+  .flow span { margin-top: 4px; font-size: 14.5px; }
 
-  .docs li { padding: 10px 2px; font-size: 15px; }
+  .docs li { padding: 10px 2px; font-size: 16.5px; }
   .post-rows a { gap: 4px 10px; padding: 12px 2px; }
-  .post-rows time { font-size: 13px; }
-  .post-rows strong { font-size: 15px; }
+  .post-rows time { font-size: 14px; }
+  .post-rows strong { font-size: 16.5px; }
   .more-links { gap: 8px 20px; margin-top: 14px; }
   .official { padding: 14px 18px; }
-  .official a { padding: 9px 0; font-size: 15px; }
-  .review-line { margin: 16px 0 10px; font-size: 13px; }
-  .disclaimer { padding: 14px 16px; font-size: 13px; }
+  .official a { padding: 9px 0; font-size: 16.5px; }
+  .review-line { margin: 16px 0 10px; font-size: 14px; }
+  .disclaimer { padding: 14px 16px; font-size: 14px; }
   .hub-aside { gap: 12px; }
   .area-nav a { padding: 10px 14px; }
   .help-card { padding: 20px 18px 18px; }
@@ -530,9 +531,9 @@
   .board-pin { grid-template-columns: auto minmax(0, 1fr); gap: 14px 16px; margin-bottom: 26px; padding: 20px 18px; }
   .board-pin__month { font-size: 54px; }
   .board-pin h2 { font-size: 19px; }
-  .board-pin p:not(.eyebrow):not(.board-pin__month) { font-size: 13.5px; }
+  .board-pin p:not(.eyebrow):not(.board-pin__month) { font-size: 14.5px; }
   .board-pin .btns { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; gap: 8px; }
-  .board-pin .btn { flex: 1 1 0; min-height: 44px; padding-inline: 12px; font-size: 14.5px; }
+  .board-pin .btn { flex: 1 1 0; min-height: 44px; padding-inline: 12px; font-size: 15.5px; }
 
   .board-tools { gap: 10px; padding-bottom: 14px; }
   .filters {
@@ -540,46 +541,46 @@
     margin-inline: -16px; padding: 0 16px 2px;
   }
   .filters::-webkit-scrollbar { display: none; }
-  .filter { flex: none; min-height: 40px; padding: 0 14px; font-size: 14px; }
+  .filter { flex: none; min-height: 40px; padding: 0 14px; font-size: 15.5px; }
   /* 검색: 분야 고르기와 검색 칸을 한 줄에. 16px 미만이면 아이폰이 확대하므로 글자는 16px */
   .board-search { flex-direction: row; gap: 8px; }
-  .board-search select { flex: 0 0 40%; min-width: 0; min-height: 44px; padding: 0 30px 0 12px; font-size: 16px; background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; }
-  .board-search input { flex: 1 1 auto; min-width: 0; min-height: 44px; font-size: 16px; }
-  .board-count { padding: 10px 2px; font-size: 13px; }
+  .board-search select { flex: 0 0 40%; min-width: 0; min-height: 44px; padding: 0 30px 0 12px; font-size: 17px; background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; }
+  .board-search input { flex: 1 1 auto; min-width: 0; min-height: 44px; font-size: 17px; }
+  .board-count { padding: 10px 2px; font-size: 14px; }
 
   /* 게시판 행: 날짜 · 분류 · 업무분야를 알약 대신 한 줄 글자로(1-3), 그 아래 제목 · 요약.
      .brow__body를 풀어(display: contents) 날짜와 분류가 같은 줄에 선다. 넘치면 마지막 분야 이름이 '…'로 줄어든다.
      '.brows .brow a'로 한 단계 높여 아래 '화살표 정리'의 .brow a 한 칸 배치보다 앞선다 */
   .brows .brow a { grid-template-columns: auto minmax(0, 1fr); gap: 5px 0; align-items: baseline; padding: 14px 2px; }
   .brow__body { display: contents; }
-  .brow time { grid-column: 1; grid-row: 1; font-size: 13.5px; line-height: 1.5; }
+  .brow time { grid-column: 1; grid-row: 1; font-size: 14.5px; line-height: 1.5; }
   .brow__head { grid-column: 2; grid-row: 1; display: flex; flex-wrap: nowrap; gap: 0; min-width: 0; overflow: hidden; white-space: nowrap; }
-  .brow__head .chip { flex: none; padding: 0; border: 0; border-radius: 0; background: none; font-size: 13px; font-weight: 600; line-height: 1.5; color: var(--muted); }
+  .brow__head .chip { flex: none; padding: 0; border: 0; border-radius: 0; background: none; font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--muted); }
   .brow__head .chip:first-child, .brow__head .chip--new { font-weight: 700; color: var(--accent-text); }
   .brow__head .chip::before { content: "·"; margin: 0 6px; font-weight: 400; color: var(--muted); }
   .brow__head .chip:last-child { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .brow h3, .brow p { grid-column: 1 / -1; }
-  .brow h3 { font-size: 16px; }
-  .brow p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; line-height: 1.55; }
+  .brow h3 { font-size: 17px; }
+  .brow p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 15.5px; line-height: 1.55; }
   .pager { margin-top: 24px; }
 
   .follow-sec { padding-block: 40px; }
   .col-feature { gap: 18px; margin-bottom: 24px; padding-bottom: 28px; }
   .col-feature h2 { margin-top: 10px; font-size: 22px; }
-  .col-feature > div > p:not(.eyebrow) { margin-top: 10px; font-size: 15px; }
+  .col-feature > div > p:not(.eyebrow) { margin-top: 10px; font-size: 16.5px; }
   .col-feature .btn { margin-top: 16px; }
 
   /* 칼럼 게시판: 쪽을 넘기는 글 목록이라 세로 그대로. 큰 사진 카드 대신 왼쪽 작은 사진 + 오른쪽 글 */
   .col-board { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .col-board .col-card__kicker, .col-board .demo-flag { display: none; }
   .col-board .col-card__art .ic { width: 32px; height: 32px; }
-  .col-board .col-card h3 { font-size: 15.5px; line-height: 1.45; }
-  .col-board .col-card .chip { padding: 1px 9px; font-size: 12px; }
-  .col-board .col-card time { font-size: 12.5px; }
-  .col-card__sum { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px; }
+  .col-board .col-card h3 { font-size: 16.5px; line-height: 1.45; }
+  .col-board .col-card .chip { padding: 1px 9px; font-size: 14px; }
+  .col-board .col-card time { font-size: 14px; }
+  .col-card__sum { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14.5px; }
   /* 함께 읽으면 좋은 글(게시글 아래 3편): 사진이 위에 있는 카드 그대로 옆으로 넘긴다(1-1) */
-  .related .col-card h3 { font-size: 16.5px; line-height: 1.45; }
-  .related .col-card time { font-size: 12.5px; }
+  .related .col-card h3 { font-size: 17px; line-height: 1.45; }
+  .related .col-card time { font-size: 14px; }
 
   /* =====================================================================
      상담 안내
@@ -590,28 +591,28 @@
   .method__icon .ic { width: 20px; height: 20px; }
   .method h3 { font-size: 17px; }
   .method p, .method .btn { grid-column: 1 / -1; }
-  .method p { align-self: start; font-size: 14.5px; line-height: 1.6; }
+  .method p { align-self: start; font-size: 15.5px; line-height: 1.6; }
   .method .btn { min-height: 44px; margin-top: 2px; }
 
   .prep { gap: 12px; }
   .prep__card { padding: 20px 18px; }
   .prep__card h3 { font-size: 20px; }
   .fee { margin-top: 10px; }
-  .fee div { padding: 10px 0; font-size: 15px; }
+  .fee div { padding: 10px 0; font-size: 16.5px; }
   .cform { gap: 16px; }
   .cform__aside { padding: 20px 18px; }
   .cform__aside h3 { font-size: 20px; }
-  .seg span { min-height: 44px; padding: 0 10px; font-size: 14.5px; }
+  .seg span { min-height: 44px; padding: 0 10px; font-size: 15.5px; }
   .phone-row { grid-template-columns: 96px minmax(0, 1fr); }
-  .turnstile { font-size: 12.5px; }
+  .turnstile { font-size: 14px; }
   .visit { gap: 18px; }
   .visit__map { min-height: 220px; }
   .info-list div { grid-template-columns: 80px minmax(0, 1fr); padding: 11px 2px; }
-  .info-list dd { font-size: 15px; }
+  .info-list dd { font-size: 16.5px; }
   .visit .btns { margin-top: 16px; }
   .link-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .link-grid a { gap: 8px; padding: 14px; font-size: 14.5px; }
-  .link-grid small { font-size: 12px; }
+  .link-grid a { gap: 8px; padding: 14px; font-size: 15.5px; }
+  .link-grid small { font-size: 14px; }
   .ph-card--call .bigtel { font-size: 28px; }
 
   /* =====================================================================
@@ -620,17 +621,17 @@
   .post-hero { padding-block: 26px 24px; }
   .post-tags { margin-top: 16px; }
   .post-title { margin: 12px 0 16px; font-size: 27px; }
-  .post-meta { gap: 8px 14px; font-size: 13.5px; }
+  .post-meta { gap: 8px 14px; font-size: 14.5px; }
   .post-main { padding-block: 32px 44px; }
-  .prose { font-size: 16.5px; line-height: 1.8; }
+  .prose { font-size: 17px; line-height: 1.8; }
   .prose h2 { margin-top: 1.9em; font-size: 21px; }
   .prose h3 { font-size: 18px; }
-  .prose table { font-size: 14.5px; }
+  .prose table { font-size: 15.5px; }
   .summary { padding: 18px; }
-  .summary li { grid-template-columns: 24px 1fr; gap: 10px; font-size: 15.5px; }
+  .summary li { grid-template-columns: 24px 1fr; gap: 10px; font-size: 16.5px; }
   .summary li::before { width: 23px; height: 23px; font-size: 12px; }
-  .callout { gap: 10px; padding: 16px; font-size: 15px; }
-  .steps li { padding: 14px 14px 14px 52px; font-size: 15.5px; }
+  .callout { gap: 10px; padding: 16px; font-size: 16.5px; }
+  .steps li { padding: 14px 14px 14px 52px; font-size: 16.5px; }
   .steps li::before { left: 14px; top: 13px; font-size: 18px; }
   .post-cta { padding: 22px 20px; }
   .post-cta h2 { font-size: 20px !important; }
@@ -799,7 +800,7 @@
   .mnav { padding-top: calc(56px + env(safe-area-inset-top)); }
   .mnav a.mnav__link { padding-block: 10px; font-size: 17px; }
   .mnav__sub { padding-block: 2px 6px; }
-  .mnav__sub a { padding-block: 7px; font-size: 14.5px; }
+  .mnav__sub a { padding-block: 7px; font-size: 15.5px; }
   .mnav > a.mnav__link:last-of-type { margin-bottom: 14px; }
   .mnav__cta { margin-top: 10px; gap: 6px; }
   .mnav__more .btn, .mnav__cta .btn--lg { min-height: 44px; }
@@ -809,4 +810,33 @@
    상담으로 가는 버튼이 하나도 없었다. 이 구간에서는 헤더의 상담 버튼을 다시 보인다 */
 @media (min-width: 861px) and (max-width: 1120px) {
   .site-header .h-actions > .btn { display: inline-flex; }
+}
+
+/* =====================================================================
+   휴대폰 읽기 부담 줄이기 (2026-11-28, 소비자 관점 점검 결과)
+   - 글씨: 위 규칙들의 글자 크기를 한 단계씩 올렸다(본문 17px, 설명 16.5px, 작은 글씨 최소 14px).
+     기획서 §13.1 '본문 17px 이상, 40~60대 독자 배려'에 맞춘다. 아래는 base·pages·시안 css에서 14px 밑으로 남는 곳.
+   - 영어 소제목: 한국어 페이지에서 한글 없는 소제목(build.py mark_en_eyebrows가 lang="en"을 붙임)은 숨긴다.
+   - 같은 연락처·상담 버튼이 한 화면 흐름에 여러 번 나오지 않게 한다. 하단 고정 상담 바와 푸터에는 그대로 있다.
+   ===================================================================== */
+@media (max-width: 640px) {
+  /* 영어 소제목 숨김. '전체 보기' 링크가 소제목 줄에 붙어 있던 곳은 제목 아래 제자리로 돌린다 */
+  html[lang="ko"] :is(.eyebrow, .bhead__eyebrow)[lang="en"] { display: none; }
+  html[lang="ko"] .sec-head:not(.sec-head--sub):has(.eyebrow[lang="en"]) > .link-arrow { position: static; }
+
+  /* 반복 줄이기 (한국어 페이지) */
+  html[lang="ko"] main:has(.hub-aside) .page-hero__actions { display: none; }  /* 업무분야: 맨 위 상담 버튼 → 본문 끝 '이 분야 상담'과 하단 바로 */
+  html[lang="ko"] .inline-call { display: none; }                               /* 업무분야 본문 중간 상담 줄 */
+  html[lang="ko"] .cform__aside { display: none; }                              /* 상담 안내: 위 전화 카드·오시는 길과 같은 연락처 */
+  html[lang="ko"] .reach__info { display: none; }                               /* B 홈 간단 문의: 바로 아래 푸터와 같은 연락처 */
+  html[lang="ko"] .consult .contact-list { display: none; }                    /* A 홈 상담: 같은 이유 */
+
+  /* 사진 위 영어 라벨은 옆의 한국어 분류·날짜와 겹친다 */
+  html[lang="ko"] :is(.col-card__kicker, .video-card__label, .hero-card__name > span) { display: none; }
+
+  /* 14px 바닥: 날짜·분류·입력 안내·카드 머리글 (base·pages·시안 css에서 12~13.5px로 남던 곳) */
+  html[lang="ko"] main :is(time, .chip, .ntl__cat, .sslide__chip, .sslide__meta, .video-card__when, .video-card__date,
+    .case__approved, .vb-card__note, .ph-card__title, .area-nav__title, .field .hint, .hint, .form-note, .counter, .filter small) {
+    font-size: 14px;
+  }
 }

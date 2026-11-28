@@ -466,7 +466,7 @@ a.tracks__quiz { width: fit-content; }
 .reach__form .check.is-invalid { color: #FFB4A6; }
 .reach__form .btn--primary { border: 0; background: var(--terra-grad); }
 .reach__form .form-note { color: rgba(255, 255, 255, .6); }
-.reach__form .agree-note { color: rgba(255, 255, 255, .78); }
+.reach__form .agree-note, .reach__form .consent-more { color: rgba(255, 255, 255, .78); }
 .reach__form .check a { color: var(--terra-light); }
 .reach__form .form-note a { color: var(--terra-light); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 900px) { .reach__top { grid-template-columns: 1fr; } .form-grid--3 { grid-template-columns: 1fr 1fr; } }

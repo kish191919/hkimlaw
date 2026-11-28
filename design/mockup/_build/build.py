@@ -63,6 +63,23 @@ NOBR_TEXT = re.compile(r"(?<=[A-Za-z])-(?=[A-Za-z0-9])|(?<=[0-9])-(?=[A-Za-z])")
 RAW_BLOCK = re.compile(r"(<(script|style|textarea)\b.*?</\2>|<[^>]+>)", re.S | re.I)
 
 
+# 한국어 페이지의 영어 소제목(eyebrow: "Practice areas", "WHO IT'S FOR" 등)에 lang="en"을 붙인다(2026-11-28).
+# 화면 낭독기가 영어로 읽고, 휴대폰에서는 mobile.css가 숨긴다(한국어 독자에게 정보 없이 읽을 거리만 늘리므로).
+EN_EYEBROW = re.compile(r'<(\w+)(\s[^>]*class="(?:[^"]*\s)?(?:eyebrow|bhead__eyebrow)(?:\s[^"]*)?"[^>]*)>(.*?)</\1>', re.S)
+
+
+def mark_en_eyebrows(doc):
+    if '<html lang="ko"' not in doc:
+        return doc
+
+    def one(m):
+        tag, attrs, inner = m.group(1), m.group(2), m.group(3)
+        if " lang=" in attrs or re.search("[가-힣]", re.sub(r"<[^>]+>", "", inner)):
+            return m.group(0)
+        return '<%s%s lang="en">%s</%s>' % (tag, attrs, inner, tag)
+    return EN_EYEBROW.sub(one, doc)
+
+
 def nobr_html(doc):
     i = doc.find("<body")
     if i < 0:
@@ -893,7 +910,7 @@ def page_hub(t, key):
     forms = "".join('<span class="chip">%s</span>' % f for f in h["forms"])
     side = ph_card("한눈에 보기", [
         ("doc", "대표 서식 <span class=\"ph-chips\">%s</span>" % forms),
-        ("pen", "관련 소식·칼럼 <b data-live-hub-count=\"%s\">%d</b>편 (자동 연결)" % (key, len(related))),
+        ("pen", "관련 소식·칼럼 <b data-live-hub-count=\"%s\">%d</b>편" % (key, len(related))),
         ("calendar", "최종 검토 %s · 김형걸 변호사" % REVIEWED),
     ])
     actions = ('<a class="btn btn--primary btn--lg" href="contact.html?area=%s#form">이 분야 %s %s</a>'
@@ -919,7 +936,7 @@ def page_hub(t, key):
                   % (tid, title, body, fhtml, key, ic("arrow")))
     flow = "".join("<li><strong>%s</strong><span>%s</span></li>" % f for f in h["flow"])
     docs = "".join("<li>%s</li>" % d for d in h["docs"])
-    faq = "".join("<details%s><summary>%s</summary><p>%s</p></details>" % (" open" if i == 0 else "", q, a)
+    faq = "".join("<details%s><summary>%s</summary><p>%s</p></details>" % ("", q, a)
                   for i, (q, a) in enumerate(h["faq"]))
     links = "".join('<li><a href="%s" target="_blank" rel="noopener">%s<span class="sr-only"> (새 창)</span> %s</a></li>'
                     % (u, l, ic("arrow-ur")) for l, u in h["links"])
@@ -929,7 +946,7 @@ def page_hub(t, key):
       <div class="case-grid" data-live-hub-cases="{key}">{cards}</div>
       {disc}
     </section>""".format(hidden="" if cases else " hidden", key=key,
-                         head=mini_head("Case results", "관련 승인 사례", "cases-title", '<span class="auto-badge">%s자동 연결</span>' % ic("link")),
+                         head=mini_head("Case results", "관련 승인 사례", "cases-title"),
                          cards="".join(case_card(p) for p in cases[:4]), disc=CASE_DISCLAIMER)
     area_nav = "".join('<a href="%s"%s>%s<span>%s</span></a>' % (HUBS[k]["slug"], ' aria-current="page"' if k == key else "",
                                                                HUBS[k]["name"], HUBS[k]["no"]) for k in HUB_ORDER)
@@ -992,8 +1009,7 @@ def page_hub(t, key):
            process_head=mini_head("Process", "진행 절차", "process-title"), flow=flow, clock=ic("clock"),
            docs_head=mini_head("Documents", "대표 준비 서류", "docs-title"), docs=docs, doc=ic("doc"),
            faq_head=mini_head("FAQ", "자주 묻는 질문", "faq-title"), faq=faq, cases=cases_html,
-           related_head=mini_head("Latest", "관련 소식·칼럼", "related-title",
-                                  '<span class="auto-badge">%s업무분야 체크로 자동 연결</span>' % ic("link")),
+           related_head=mini_head("Latest", "관련 소식·칼럼", "related-title"),
            rows="".join(post_row(p) for p in rel), key=key, arrow=ic("arrow"),
            links_head=mini_head("Official", "공식 정보 확인", "links-title"), links=links, cal=ic("calendar"),
            reviewed=REVIEWED, area_nav=area_nav, cta=t["cta"], kakao=KAKAO, chat=ic("chat"), tel=TEL,
@@ -1151,10 +1167,10 @@ def form_consent(lang="ko", privacy="privacy.html", short=False):
         status = '<p class="form-status full" data-form-status role="status" aria-live="polite" hidden></p>'
         hp = '<div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>'
     else:
-        req = ('<label class="check full"><input type="checkbox" name="agree1" required><span>(필수) <a href="%s">개인정보처리방침</a>에 따라 상담 연락과 '
-               '이해충돌 확인을 위해 이름·연락처·상담 내용을 수집·이용하는 데 동의합니다. 동의하지 않으실 수 있으며, 그 경우 전화로 상담을 신청해 주세요.</span></label>' % privacy)
+        # 휴대폰에서 읽기 편하도록 체크 줄은 한 문장으로 줄이고, 목적·항목·보유 기간·거부 권리는 consent_more()로 접어 둔다(2026-11-28).
+        req = '<label class="check full"><input type="checkbox" name="agree1" required><span>(필수) 상담 연락을 위한 개인정보 수집·이용에 동의합니다.</span></label>'
         if short:
-            req = req.replace("동의합니다. 동의하지", "동의하고, 문의만으로 변호사-의뢰인 관계가 성립하지 않는다는 점을 확인했습니다. 동의하지")
+            req = req.replace("동의합니다.", "동의하고, 문의만으로 변호사-의뢰인 관계가 생기지 않는다는 점을 확인합니다.")
         oversea = ('<label class="check full" data-show-if="korea" hidden><input type="checkbox" name="agree_overseas" data-req-if-shown><span>(필수, 한국에서 신청하시는 경우) '
                    '개인정보 국외 이전에 동의합니다. 이전받는 곳: 미국에 있는 서버(Supabase Inc., Vercel Inc.)와 로스앤젤레스 사무소 · 항목: 이 신청서에 적은 내용 전부 · '
                    '시기: 신청서를 보낼 때 · 보유 기간: 개인정보처리방침에 따름. 동의하지 않으시면 온라인 신청 대신 전화·이메일로 문의해 주세요.</span></label>')
@@ -1162,6 +1178,22 @@ def form_consent(lang="ko", privacy="privacy.html", short=False):
         status = '<p class="form-status full" data-form-status role="status" aria-live="polite" hidden></p>'
         hp = '<div class="hp" aria-hidden="true"><label>웹사이트<input name="website" tabindex="-1" autocomplete="off"></label></div>'
     return req + "\n    " + oversea + "\n    " + sms + "\n    " + hp + "\n    " + status
+
+
+def consent_more(privacy="privacy.html", full=False):
+    """한국어 신청서 동의의 자세한 내용(접어 둠). 체크 줄에서 뺀 문장을 빠짐없이 여기에 둔다."""
+    items = [
+        "수집·이용 목적: 상담 연락과 이해충돌 확인",
+        "수집 항목: 이름·연락처·상담 내용 등 이 신청서에 적은 내용",
+        "보유 기간: 상담 신청 내용은 12개월 뒤 삭제합니다. 이해충돌 확인에 필요한 최소 정보(이름·연락처·상담 분야·문의 날짜)는 "
+        "변호사 윤리 규정에 따라 더 오래 보관할 수 있습니다. " + tbd(),
+        "동의하지 않으실 수 있으며, 그 경우 전화로 상담을 신청해 주세요.",
+    ]
+    if full:
+        items.append("상담 일정이 잡히기 전에는 기밀 정보나 상대방(배우자·고용주 등)의 이름을 적지 마세요.")
+    items.append('전체 내용: <a href="%s">개인정보처리방침</a>' % privacy)
+    return ('<details class="consent-more full"><summary>동의 내용 자세히 보기</summary><ul>%s</ul></details>'
+            % "".join("<li>%s</li>" % i for i in items))
 
 
 def consult_form(t):
@@ -1184,12 +1216,12 @@ def consult_form(t):
       <span class="hint hint--row"><span>여권번호·A-Number·SSN 같은 민감한 정보는 적지 마세요.</span><span class="counter" data-counter-for="c-msg">0 / 1,000</span></span></div>
     <div class="field full"><label for="c-from">알게 된 경로</label><select id="c-from" name="from"><option value="">선택해 주세요</option><option>네이버 카페</option><option>네이버 블로그</option><option>구글 검색</option><option>지인 소개</option><option>SNS·유튜브</option><option>업소록</option><option>기타</option></select></div>
     {consent}
-    <label class="check full"><input type="checkbox" name="agree2" required><span>(필수) 문의만으로 변호사-의뢰인 관계가 성립하지 않으며, 상담 일정이 잡히기 전에는 기밀 정보나 상대방(배우자·고용주 등)의 이름을 적지 않겠습니다.</span></label>
-    <span class="hint full agree-note">보유 기간: 상담 신청 내용은 12개월 뒤 삭제합니다. 이해충돌 확인에 필요한 최소 정보(이름·연락처·상담 분야·문의 날짜)는 변호사 윤리 규정에 따라 더 오래 보관할 수 있습니다. {tbd}</span>
+    <label class="check full"><input type="checkbox" name="agree2" required><span>(필수) 문의만으로 변호사-의뢰인 관계가 생기지 않으며, 상담 전에는 기밀 정보를 적지 않겠습니다.</span></label>
+    {more}
     <button class="btn btn--primary btn--lg btn--block full" type="submit">상담 신청 보내기 {arrow}</button>
     <p class="form-note full">보내 주신 내용은 변호사 사무실만 봅니다. 급한 일은 전화가 가장 빠릅니다.</p>
   </div>
-</form>""".format(areas=areas, arrow=ic("arrow"), tbd=tbd(), consent=form_consent())
+</form>""".format(areas=areas, arrow=ic("arrow"), consent=form_consent(), more=consent_more(full=True))
 
 
 def contact_list():
@@ -1247,7 +1279,7 @@ def page_contact(t):
         ("신청하면 언제 연락이 오나요?", "영업일 기준 1일 안에 연락드리는 것을 목표로 합니다. 급한 일은 전화가 가장 빠릅니다."),
         ("문의만 해도 변호사-의뢰인 관계가 생기나요?", "아닙니다. 웹사이트 문의나 상담 신청만으로는 변호사-의뢰인 관계가 성립하지 않습니다. 수임 계약을 맺은 뒤 관계가 시작됩니다."),
     ]
-    faq_html = "".join("<details%s><summary>%s</summary><p>%s</p></details>" % (" open" if i == 0 else "", q, a)
+    faq_html = "".join("<details%s><summary>%s</summary><p>%s</p></details>" % ("", q, a)
                        for i, (q, a) in enumerate(faq))
     links = [("USCIS 케이스 조회", "접수번호로 진행 상황 확인", "https://egov.uscis.gov/casestatus/landing.do"),
              ("USCIS 처리 기간", "서식·센터별 처리 기간", "https://egov.uscis.gov/processing-times/"),
@@ -2142,7 +2174,7 @@ def page_home_b(t):
           <div class="field"><label for="r-area">상담 분야</label><select id="r-area" name="area"><option value="etc">잘 모르겠어요</option>{areas}</select></div>
           <div class="field full"><label for="r-msg">상담 내용 <span class="req">*</span></label><textarea id="r-msg" name="message" maxlength="1000" required placeholder="현재 상황을 간단히 적어 주세요. 여권번호·A-&#8288;Number·SSN 같은 민감한 정보는 적지 마세요."></textarea></div>
           {consent}
-          <span class="hint full agree-note">보유 기간: 상담 신청 내용은 12개월 뒤 삭제합니다. 이해충돌 확인에 필요한 최소 정보(이름·연락처·상담 분야·문의 날짜)는 변호사 윤리 규정에 따라 더 오래 보관할 수 있습니다. {tbd}</span>
+          {more}
           <button class="btn btn--primary btn--lg btn--block full" type="submit">상담 신청 보내기 {arrow}</button>
           <p class="form-note full">이메일·희망 일시까지 남기시려면 <a href="contact.html#form">자세한 상담 신청서</a>를 이용하세요.</p>
         </div>
@@ -2150,7 +2182,7 @@ def page_home_b(t):
     </div>
   </div>
 </section>
-""".format(consent=form_consent(short=True), tbd=tbd(), head=bhead("Contact", "혼자 <em>고민하지</em><br>마세요", "reach-title", light=True), pin=ic("pin"), q=MAP_Q, a1=ADDR1,
+""".format(consent=form_consent(short=True), more=consent_more(), head=bhead("Contact", "혼자 <em>고민하지</em><br>마세요", "reach-title", light=True), pin=ic("pin"), q=MAP_Q, a1=ADDR1,
            a2=ADDR2, phone_ic=ic("phone"), tel=TEL, phone=PHONE, chat=ic("chat"), kakao=KAKAO, mail=ic("mail"), email=EMAIL,
            areas=areas, arrow=ic("arrow"))
 
@@ -2933,7 +2965,7 @@ def main():
             CURRENT["name"] = name
             path = os.path.join(out_dir, name)
             with open(path, "w", encoding="utf-8") as f:
-                f.write(nobr_html(fn(t)))
+                f.write(mark_en_eyebrows(nobr_html(fn(t))))
             written.append(os.path.relpath(path, ROOT))
         if t["key"] == "b":
             CURRENT["name"] = None
