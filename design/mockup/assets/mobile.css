@@ -354,7 +354,6 @@
   .stories .car-btn { width: 42px; height: 42px; }
   .stories__track { grid-auto-columns: minmax(84%, 1fr); gap: 12px; }
   .sslide { gap: 8px; padding: 20px 18px; }
-  .sslide__q .ic { width: 24px; height: 24px; }
   .sslide h3 { font-size: 19px; }
   .sslide__sum { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 14.5px; }
 

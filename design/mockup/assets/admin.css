@@ -253,3 +253,40 @@ body.is-locked { overflow: hidden; }
 .adm-media__badge { position: absolute; left: 10px; top: 10px; padding: 4px 10px; border-radius: 999px; background: #FF0033; color: #fff; font-size: 12.5px; font-weight: 800; }
 .adm-media figcaption { margin-top: 8px; user-select: text; }
 .adm-thumbs video { width: 108px; height: 76px; object-fit: cover; border-radius: 8px; background: #000; }
+
+/* ---------- 검토·승인 · 휴지통 · 올리기 상태 · 미리보기 ---------- */
+.st--review { background: var(--a-warn-soft); color: var(--a-warn); }
+.st--trash { background: #FDECEC; color: #B42318; }
+.adm-mine__tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.adm-mine__tabs button { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--a-line); font-size: 12.5px; font-weight: 700; color: var(--a-muted); }
+.adm-mine__tabs button[aria-pressed="true"] { background: var(--a-ink); border-color: var(--a-ink); color: #fff; }
+.adm-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 2px; border-radius: 999px; background: #D63638; color: #fff; font-size: 11px; }
+.adm-mine__by { color: var(--a-muted); font-weight: 500; }
+.adm-review-note { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--a-warn-soft); color: #6B2E05; font-size: 13.5px; line-height: 1.55; }
+.adm-btn--ghost { margin-top: 10px; min-height: 44px; font-size: 14.5px; }
+.adm-when { display: block; margin-top: 10px; font-size: 13.5px; font-weight: 700; }
+.adm-when small { color: var(--a-muted); font-weight: 500; }
+.adm-seg--sm + .adm-when + .adm-input { margin-top: 6px; }
+.login__keep { font-size: 14px; }
+.login__keep small { color: var(--a-muted); font-size: 12.5px; }
+.adm-upl { list-style: none; margin: 8px 0 0; padding: 0; width: min(420px, 100%); display: grid; gap: 6px; text-align: left; font-size: 13px; }
+.adm-upl li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 8px 10px; border-radius: 8px; background: #fff; border: 1px solid var(--a-line); }
+.adm-upl__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--a-ink); }
+.adm-upl__st { font-weight: 700; }
+.adm-upl__bar { grid-column: 1 / -1; height: 4px; border-radius: 4px; background: var(--a-line); overflow: hidden; }
+.adm-upl__bar span { display: block; height: 100%; width: 0; background: var(--a-blue); transition: width .2s; }
+.adm-upl li.is-ok .adm-upl__st { color: var(--a-ok); }
+.adm-upl li.is-ok .adm-upl__bar span { background: var(--a-ok); }
+.adm-upl li.is-err .adm-upl__st { color: #B42318; }
+.adm-upl li.is-err .adm-upl__bar span { background: #B42318; }
+.pv { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 18px; background: rgba(15, 20, 30, .6); }
+.pv__panel { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(1280px, 100%); height: calc(100dvh - 36px); border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .55); }
+.pv__bar { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; padding: 12px 64px 12px 18px; border-bottom: 1px solid var(--a-line); }
+.pv__bar h2 { font-size: 17px; }
+.pv__bar h2 small { margin-left: 6px; font-size: 12.5px; font-weight: 500; color: var(--a-muted); }
+.pv__sites { display: flex; gap: 4px; }
+.pv__sites button { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--a-line); font-size: 13px; font-weight: 700; }
+.pv__sites button[aria-pressed="true"] { background: var(--a-ink); border-color: var(--a-ink); color: #fff; }
+.pv__close { top: 8px; right: 10px; }
+.pv__frame { width: 100%; height: 100%; border: 0; background: #fff; }
+@media (max-width: 560px) { .pv { padding: 0; } .pv__panel { height: 100dvh; border-radius: 0; } }

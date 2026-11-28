@@ -35,7 +35,13 @@ design/mockup/
 │  ├─ practice.html                두 갈래(신분을 얻는 일 / 지키는 일), 비자·서류 번호 카탈로그 20개, 상황별 안내
 │  ├─ en.html                      영문 홈 (생성기가 만든다): 한국어 홈과 같은 구성·순서. 한국어로만 쓰는 소식·칼럼·사례 자리는
 │  │                               KBS 방송 출연 띠와 ‘누구를 돕는지’로 바꿈. 업무분야를 누르면 아래 간단 문의의 상담 분야가 골라짐
-│  └─ (나머지)                     a/와 같은 구조 + 업무분야 상세의 본문 속 상담 줄, 상담 안내의 큰 전화번호 카드
+│  ├─ (나머지)                     a/와 같은 구조 + 업무분야 상세의 본문 속 상담 줄, 상담 안내의 큰 전화번호 카드
+│  ├─ en-media.html                영문 방송 출연 (생성기가 만든다): content.py KBS의 확인된 7편만
+│  └─ en-*.html (7개)              영문 하위 페이지 (손으로 관리): 소개·업무분야 개요·업무분야 4개·상담. 생성기가 만들지 않으므로
+│                                  헤더·푸터·빠른 상담·상담 신청서를 고치면 이 7개도 따로 고쳐야 함
+│  (a/, b/ 공통) privacy·disclaimer·accessibility.html, en-privacy·en-disclaimer·en-accessibility.html
+│                                  정책 페이지 (생성기가 만든다). 푸터 정책 링크와 상담 신청서 동의 문구가 여기로 연결됨.
+│                                  시행일·자격 주(州)·보관 기간 등은 '확인 필요'로 표시
 ├─ assets/
 │  ├─ base.css      공통 레이아웃·컴포넌트 (테마 변수는 각 시안 style.css에서 정의)
 │  ├─ pages.css     서브 페이지 공통 컴포넌트 (색은 시안 변수 --ph-*, --band-* 등을 씀)
@@ -53,7 +59,10 @@ design/mockup/
 
 ## 페이지 다시 만들기
 
-A 홈(`a/index.html`)을 뺀 나머지 23페이지(A 서브 11개, B 홈 + 서브 11개)는 생성기로 만듭니다. 헤더·푸터·빠른 상담 버튼이 모든 페이지에서 같게 유지됩니다. B 전용 화면은 `build.py`의 ‘시안 B 전용’ 구역(`page_home_b`, `about_b`, `practice_b`, `header_b`, `footer_b` 등)에 있습니다.
+A 홈(`a/index.html`)과 B 영문 하위 페이지 7개(`b/en-about`·`en-contact`·`en-practice*.html`)를 뺀 나머지 36페이지(A 서브 11개 + 정책 6개, B 홈 + 서브 11개 + 영문 미디어 + 정책 6개)는 생성기로 만듭니다. 손으로 관리하는 페이지는 공통 부분을 바꾸면 따로 맞춰야 합니다(정책 링크·SRI·canonical/og 태그는 이미 넣어 둠).
+
+- 검색·공유 미리보기: `head()`가 canonical, 한·영 짝 hreflang, Open Graph, 홈에는 구조화 데이터(LegalService)를 넣습니다. 기준 주소는 `build.py`의 `SITE_BASE`(지금은 발표용 Vercel 주소)이며 실제 도메인이 정해지면 그것만 바꿉니다. 게시글 상세(`post.html`)의 고정 제목·설명은 중립 문구이고, 글별 값은 `live.js`가 채웁니다(실제 사이트는 서버에서).
+- 외부 스크립트(supabase-js, DOMPurify)에는 무결성 검사(SRI `integrity`)를 붙였습니다. 버전을 올리면 해시도 다시 계산해야 합니다: `curl -sL <주소> | openssl dgst -sha384 -binary | openssl base64 -A` 헤더·푸터·빠른 상담 버튼이 모든 페이지에서 같게 유지됩니다. B 전용 화면은 `build.py`의 ‘시안 B 전용’ 구역(`page_home_b`, `about_b`, `practice_b`, `header_b`, `footer_b` 등)에 있습니다.
 
 ```
 python3 design/mockup/_build/build.py

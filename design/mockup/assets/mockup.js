@@ -641,12 +641,19 @@
     Object.keys(sMap).forEach(function (id) { var s = document.getElementById(id); if (s) sIO.observe(s); });
   }
 
-  /* ---------- 상담 폼(시안: 전송하지 않음) ---------- */
+  /* ---------- 상담 폼(시안: 전송하지 않음) ----------
+     novalidate라 브라우저 검사를 쓰지 않으므로 빈칸·이메일 형식·전화번호 자릿수를 여기서 본다.
+     data-req-if-shown: 조건부 칸(예: 카카오톡 ID)이 보일 때만 필수. 알림 문구는 페이지 언어(lang)를 따른다. */
+  var FORM_EN = (document.documentElement.lang || '').slice(0, 2) === 'en';
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  function telOk(v) { var d = v.replace(/\D/g, ''); return /^[\d\s()+.\-]+$/.test(v) && d.length >= 7 && d.length <= 15; }
   function syncConditional(f) {
     $$('[data-show-if]', f).forEach(function (box) {
       var rule = box.getAttribute('data-show-if').split('=');
       var picked = f.querySelector('[name="' + rule[0] + '"]:checked');
       box.hidden = !(picked && picked.value === rule[1]);
+      $$('[data-req-if-shown]', box).forEach(function (inp) { inp.required = !box.hidden; });
+      if (box.hidden) box.classList.remove('is-invalid');
     });
   }
   function syncCounter(f) {
@@ -658,24 +665,37 @@
   $$('form[data-mock-form]').forEach(function (f) {
     f.addEventListener('submit', function (e) {
       e.preventDefault();
-      var firstBad = null;
-      $$('[required]', f).forEach(function (inp) {
-        var bad;
-        if (inp.type === 'checkbox') bad = !inp.checked;
-        else if (inp.type === 'radio') bad = !f.querySelector('input[name="' + inp.name + '"]:checked');
-        else bad = !String(inp.value).trim();
+      syncConditional(f);
+      var firstBad = null, badMsg = '';
+      function mark(inp, bad, msg) {
         var wrap = inp.closest('.field, .check');
         if (wrap) wrap.classList.toggle('is-invalid', bad);
-        if (bad && !firstBad) firstBad = inp;
+        if (inp.type !== 'checkbox' && inp.type !== 'radio') { if (bad) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid'); }
+        if (bad && !firstBad) { firstBad = inp; badMsg = msg; }
+      }
+      var reqMsg = f.getAttribute('data-msg-bad') || (FORM_EN ? 'Please check the required fields.' : '필수 항목을 확인해 주세요.');
+      $$('input, select, textarea', f).forEach(function (inp) {
+        if (inp.closest('[hidden]')) return;
+        var v = String(inp.value).trim(), bad = false, msg = reqMsg;
+        if (inp.required) {
+          if (inp.type === 'checkbox') bad = !inp.checked;
+          else if (inp.type === 'radio') bad = !f.querySelector('input[name="' + inp.name + '"]:checked');
+          else bad = !v;
+        }
+        if (!bad && v && inp.type === 'email' && !EMAIL_RE.test(v)) { bad = true; msg = FORM_EN ? 'Please check the email address.' : '이메일 주소 형식을 확인해 주세요.'; }
+        if (!bad && v && inp.type === 'tel' && !telOk(v)) { bad = true; msg = FORM_EN ? 'Please check the phone number.' : '전화번호를 확인해 주세요.'; }
+        if (inp.type === 'radio' && inp !== f.querySelector('input[name="' + inp.name + '"]')) return;
+        mark(inp, bad, msg);
       });
-      if (firstBad) { firstBad.focus(); toast(f.getAttribute('data-msg-bad') || '필수 항목을 확인해 주세요.'); return; }
+      if (firstBad) { firstBad.focus(); toast(badMsg); return; }
       f.reset();
       setTimeout(function () { syncConditional(f); syncCounter(f); }, 0);
-      toast(f.getAttribute('data-msg-ok') || '시안이라 실제로 전송되지는 않습니다. 실제 사이트에서는 접수 확인 메일이 발송됩니다.');
+      toast(f.getAttribute('data-msg-ok') || (FORM_EN ? 'This is a design mockup, so nothing was sent. The live site sends a confirmation email.' : '시안이라 실제로 전송되지는 않습니다. 실제 사이트에서는 접수 확인 메일이 발송됩니다.'));
     });
     function clear(e) {
       var wrap = e.target.closest('.field, .check');
       if (wrap) wrap.classList.remove('is-invalid');
+      if (e.target.removeAttribute) e.target.removeAttribute('aria-invalid');
       syncConditional(f);
       syncCounter(f);
     }

@@ -549,3 +549,26 @@ html.post-loading [data-live-post] { visibility: hidden; }
 .media-embed--file video { display: block; width: 100%; max-height: 75vh; background: #000; }
 .short.has-thumb .short__thumb { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
 .vthumb .vthumb__yt { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; }
+
+/* ---------- 정책 페이지 (개인정보처리방침 · 면책 고지 · 접근성 안내) ---------- */
+.policy { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 56px; align-items: start; }
+.policy__toc { position: sticky; top: calc(var(--header-h) + 24px); padding: 20px 22px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); font-size: 14px; }
+.policy__toc p { margin: 0 0 10px; font-weight: 800; color: var(--ink); }
+.policy__toc ol { display: grid; gap: 7px; margin: 0; padding-left: 1.3em; color: var(--muted); }
+.policy__toc a { color: var(--muted); text-decoration: none; }
+.policy__toc a:hover, .policy__toc a:focus-visible { color: var(--ink); text-decoration: underline; }
+.policy__body { max-width: 760px; font-size: 16px; line-height: 1.8; }
+.policy__body h2 { margin: 2em 0 .6em; font-size: 21px; scroll-margin-top: calc(var(--header-h) + 24px); }
+.policy__body h2:first-child { margin-top: 0; }
+.policy__body p, .policy__body ul { margin: 0 0 .9em; }
+.policy__body ul { padding-left: 1.3em; }
+.policy__body a { color: var(--accent-text); text-decoration: underline; }
+.policy__others { margin-top: 2.4em !important; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px; }
+@media (max-width: 900px) {
+  .policy { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .policy__toc { position: static; }
+}
+
+/* 상담 신청서 동의 문구: 개인정보처리방침 링크와 보유 기간 안내 */
+.check a { color: inherit; text-decoration: underline; }
+.agree-note { display: block; margin-top: -4px; font-size: 12.5px; line-height: 1.6; color: var(--muted); }

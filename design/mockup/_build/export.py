@@ -18,8 +18,11 @@ design/mockup/dist/ 아래에 사이트 3개를 만든다. 원본 시안 폴더�
 - 서로를 가리키는 링크(표지 ↔ 시안)를 배포 주소로 바꾼다. 시안 푸터의 '변호사 로그인'은 같은 사이트의 /write 로,
   표지의 '글쓰기 화면 보기'는 시안 A의 /write 로 보낸다.
 - 모든 응답에 X-Robots-Tag: noindex 헤더를 붙이고, 주소에서 .html을 뺀다(cleanUrls).
+- 보안 헤더(CSP, Referrer-Policy, X-Content-Type-Options, Permissions-Policy)를 붙인다. 아래 CSP_BASE 참고.
 """
 import argparse
+import base64
+import hashlib
 import json
 import os
 import re
@@ -32,18 +35,82 @@ NAMES = {"cover": "vk-proposal", "a": "vk-proposal-a", "b": "vk-proposal-b"}
 PRESENT_CSS = ("<style>/* 발표용: 시안 배지·메모 숨김 (export.py) */"
                ".mock-tag,.mock-memo,.demo-flag,.hero__caption,.aside-card--memo{display:none!important}</style>\n")
 
-VERCEL_JSON = {
-    "cleanUrls": True,
-    "trailingSlash": False,
-    "headers": [{
-        "source": "/(.*)",
-        "headers": [
-            {"key": "X-Robots-Tag", "value": "noindex, nofollow"},
-            {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"},
-            {"key": "X-Content-Type-Options", "value": "nosniff"},
-        ],
-    }],
+# ---------- 보안 헤더 ----------
+# 외부에서 불러오는 것 (모든 페이지·JS를 찾아 본 목록. 새 외부 서비스를 넣으면 여기에 더한다)
+#  스크립트: cdn.jsdelivr.net (supabase-js, DOMPurify — SRI integrity 붙임)
+#  글꼴·CSS: cdn.jsdelivr.net (Pretendard), fonts.googleapis.com / fonts.gstatic.com
+#  iframe: www.youtube-nocookie.com (영상), www.google.com (상담 안내 지도), challenges.cloudflare.com (스팸 방지 Turnstile, 실제 사이트용)
+#          표지(vk-proposal)는 시안 A·B를 미리보기 iframe으로, 글쓰기 화면은 글 미리보기로 A·B의 post를 띄운다.
+#  사진: i.ytimg.com (유튜브 표지), *.supabase.co (올린 사진), blob:/data: (글쓰기 화면 미리보기)
+#  영상·연결: *.supabase.co
+# 페이지 안의 인라인 <script>(post.html 의 로딩 표시, 표지의 미리보기 크기 맞춤)는 내용의 sha256 을 계산해 허용한다.
+# 인라인 onclick= 같은 속성은 쓰지 않는다 (CSP가 막는다).
+CSP_BASE = {
+    "default-src": ["'self'"],
+    "script-src": ["'self'", "https://cdn.jsdelivr.net"],
+    "style-src": ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://fonts.googleapis.com"],
+    "font-src": ["'self'", "https://cdn.jsdelivr.net", "https://fonts.gstatic.com"],
+    "img-src": ["'self'", "data:", "blob:", "https://*.supabase.co", "https://i.ytimg.com"],
+    "media-src": ["'self'", "blob:", "https://*.supabase.co"],
+    "connect-src": ["'self'", "https://*.supabase.co"],
+    "frame-src": ["'self'", "https://www.youtube-nocookie.com", "https://www.google.com", "https://challenges.cloudflare.com"],
+    "object-src": ["'none'"],
+    "base-uri": ["'self'"],
+    "form-action": ["'self'"],
 }
+PERMISSIONS = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+INLINE_SCRIPT = re.compile(r"<script>(.*?)</script>", re.S)
+
+
+def inline_hashes(dirname):
+    """폴더 안 HTML의 인라인 스크립트마다 'sha256-…' 를 만든다 (CSP가 이것만 실행을 허용)."""
+    out = set()
+    for base, _, files in os.walk(dirname):
+        for name in files:
+            if name.endswith(".html"):
+                for body in INLINE_SCRIPT.findall(read(os.path.join(base, name))):
+                    digest = hashlib.sha256(body.encode("utf-8")).digest()
+                    out.add("'sha256-%s'" % base64.b64encode(digest).decode("ascii"))
+    return sorted(out)
+
+
+def csp(extra, hashes, frame_ancestors):
+    d = {k: list(v) for k, v in CSP_BASE.items()}
+    for k, v in extra.items():
+        d[k] = d[k] + [x for x in v if x not in d[k]]
+    d["script-src"] += hashes
+    d["frame-ancestors"] = frame_ancestors
+    return "; ".join("%s %s" % (k, " ".join(v)) for k, v in d.items()) + "; upgrade-insecure-requests"
+
+
+def vercel_json(dirname, key, urls):
+    """사이트마다 vercel.json. 시안 페이지는 표지가 iframe으로 띄울 수 있게, 글쓰기 화면은 다른 사이트가 띄우지 못하게."""
+    hashes = inline_hashes(dirname)
+    sites = [urls["a"], urls["b"]]
+    common = [
+        {"key": "X-Robots-Tag", "value": "noindex, nofollow"},
+        {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"},
+        {"key": "X-Content-Type-Options", "value": "nosniff"},
+        {"key": "Permissions-Policy", "value": PERMISSIONS},
+        {"key": "Strict-Transport-Security", "value": "max-age=31536000"},
+    ]
+    page_frames = sites if key == "cover" else []
+    # 시안 페이지를 iframe으로 띄울 수 있는 곳: 표지(미리보기), 세 사이트의 글쓰기 화면(글 미리보기)
+    page_ancestors = ["'self'"] + [u for u in (urls["cover"], urls["a"], urls["b"]) if u.rstrip("/") != urls[key]]
+    return {
+        "cleanUrls": True,
+        "trailingSlash": False,
+        "headers": [
+            {"source": "/(.*)", "headers": common},
+            {"source": "/((?!write).*)", "headers": [
+                {"key": "Content-Security-Policy", "value": csp({"frame-src": page_frames}, hashes, page_ancestors)}]},
+            # 글쓰기 화면: 미리보기로 A·B의 글 화면만 띄우고, 자신은 어디에도 끼워 넣지 못하게
+            {"source": "/write(.*)", "headers": [
+                {"key": "Content-Security-Policy", "value": csp({"frame-src": sites}, hashes, ["'none'"])},
+                {"key": "X-Frame-Options", "value": "DENY"},
+                {"key": "Cache-Control", "value": "no-store"}]},
+        ],
+    }
 
 
 def read(p):
@@ -74,9 +141,9 @@ def reset(dirname):
         shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
 
 
-def finish(dirname):
+def finish(dirname, key, urls):
     shutil.copytree(os.path.join(ROOT, "assets"), os.path.join(dirname, "assets"))
-    write(os.path.join(dirname, "vercel.json"), json.dumps(VERCEL_JSON, ensure_ascii=False, indent=2) + "\n")
+    write(os.path.join(dirname, "vercel.json"), json.dumps(vercel_json(dirname, key, urls), ensure_ascii=False, indent=2) + "\n")
 
 
 def export_site(key, urls):
@@ -96,7 +163,7 @@ def export_site(key, urls):
         write(os.path.join(out, name), s)
     shutil.copy(os.path.join(src, "style.css"), os.path.join(out, "style.css"))
     write(os.path.join(out, "write.html"), write_page(urls, urls["cover"] + "/"))
-    finish(out)
+    finish(out, key, urls)
     return out, len(pages)
 
 
@@ -122,7 +189,7 @@ def export_cover(urls):
     s = must_sub(r'href="write\.html"', 'href="%s/write"' % urls["a"], s, "index.html")
     write(os.path.join(out, "index.html"), s)
     write(os.path.join(out, "write.html"), write_page(urls, "/"))
-    finish(out)
+    finish(out, "cover", urls)
     return out
 
 

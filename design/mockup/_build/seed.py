@@ -5,6 +5,7 @@
 - 블로그 글: 원문 링크(external_url)와 한 줄 요약만 넣는다(본문은 네이버에 있다).
 - 카페 글: 원문 링크 없이 한 줄 요약만.
 - '영주권 카드를 분실했다면'은 홈페이지에서 쓴 글처럼 본문과 3줄 요약을 넣는다.
+- 여러 번 실행해도 된다: 같은 게시판·같은 제목, 같은 원문 주소의 글은 건너뛴다.
 """
 import os
 import sys
@@ -74,9 +75,16 @@ def main():
         rows.append("  (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'published', %s, %s)" % (
             q(p["board"]), q(p["type"]), q(p["title"]), arr(summary), q(body), arr(p["hubs"]), arr(p["tags"]),
             ext, q(source), when, when))
-    sql = ("-- 기존 글 %d편 (_build/seed.py 가 content.py 에서 만든다)\n"
-           "insert into public.posts (board, type, title, summary, body_html, hubs, tags, external_url, source, status, published_at, updated_at)\nvalues\n"
-           % len(rows)) + ",\n".join(rows) + ";\n"
+    cols = "board, type, title, summary, body_html, hubs, tags, external_url, source, status, published_at, updated_at"
+    # 여러 번 실행해도 같은 글이 두 번 들어가지 않는다:
+    #  같은 게시판에 같은 제목의 글이 이미 있으면 건너뛰고(카페 글은 원문 주소가 없다),
+    #  원문 주소가 같은 글은 고유 색인(posts_external_url_key)에 걸리면 on conflict do nothing 으로 건너뛴다.
+    sql = ("-- 기존 글 %d편 (_build/seed.py 가 content.py 에서 만든다). 여러 번 실행해도 됩니다.\n"
+           "insert into public.posts (%s)\n"
+           "select v.* from (values\n" % (len(rows), cols)) + ",\n".join(rows) + (
+           "\n) as v (%s)\n"
+           "where not exists (select 1 from public.posts p where p.board = v.board and p.title = v.title)\n"
+           "on conflict do nothing;\n" % cols)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(sql)
