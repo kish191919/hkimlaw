@@ -15,6 +15,9 @@
   var LIVE = !!(cfg.supabaseUrl && cfg.supabaseKey && window.supabase);
   /* 시연판 아이디(vincent 등)는 '아이디@loginDomain' 이메일로 바꿔 로그인한다. 실제 이메일(@ 포함)을 넣으면 그대로 쓴다. */
   var LOGIN_DOMAIN = cfg.loginDomain || 'example.com';
+  /* 아이디 → 실제 로그인 이메일 (config.js loginAliases). 대소문자 구분 없음. 없으면 '아이디@loginDomain' */
+  var LOGIN_ALIASES = {};
+  Object.keys(cfg.loginAliases || {}).forEach(function (k) { LOGIN_ALIASES[k.toLowerCase()] = cfg.loginAliases[k]; });
   var BASE_URL = (cfg.supabaseUrl || '').replace(/\/$/, '');
   var STORAGE_PREFIX = BASE_URL + '/storage/v1/object/public/post-images/';
   var REF = '';
@@ -1376,7 +1379,7 @@
     if (wait) { loginErr.textContent = '로그인을 여러 번 실패해 잠시 막았습니다. ' + Math.ceil(wait / 60000) + '분 뒤에 다시 시도해 주세요.'; return; }
     var id = loginForm.elements.id.value.trim(), pw = loginForm.elements.pw.value;
     if (!id || !pw) { loginErr.textContent = '아이디와 비밀번호를 입력해 주세요.'; return; }
-    var email = id.indexOf('@') >= 0 ? id : id + '@' + LOGIN_DOMAIN;
+    var email = id.indexOf('@') >= 0 ? id : (LOGIN_ALIASES[id.toLowerCase()] || id + '@' + LOGIN_DOMAIN);
     /* 로그인 유지 여부를 먼저 정하고, 반대쪽 저장소에 남은 로그인 정보는 지운다 */
     var keep = !!(keepBox && keepBox.checked);
     sset(ls(), KEEP_KEY, keep ? '1' : '0');
