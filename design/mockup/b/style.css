@@ -173,6 +173,11 @@
 .bhero__phone span { font-size: 13.5px; font-weight: 700; letter-spacing: .04em; color: rgba(255, 255, 255, .72); }
 .bhero__phone strong { font-size: clamp(26px, 2.6vw, 34px); font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .bhero__phone:hover strong { color: var(--terra-light); }
+/* 휴대폰에서만: 큰 전화번호 대신 상담 예약 옆의 '전화 상담' 버튼 (mobile.css) */
+.bhero__call { display: none; }
+/* 히어로 상담 버튼이 화면에 보이는 동안은 하단 상담 바를 내려 둔다(mockup.js가 html.hero-cta-in을 붙임) */
+.mbar { transition: transform .3s cubic-bezier(.22, .8, .24, 1), visibility .3s; }
+html.hero-cta-in .mbar { transform: translateY(110%); visibility: hidden; }
 .bhero__facts { border-top: 1px solid rgba(255, 255, 255, .14); background: rgba(15, 36, 31, .62); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .bhero__facts ul { display: grid; grid-template-columns: repeat(4, 1fr); }
 .bhero__facts li { display: flex; gap: 10px; align-items: center; padding: 18px 16px; font-size: 14.5px; font-weight: 600; color: rgba(255, 255, 255, .88); border-left: 1px solid rgba(255, 255, 255, .12); }
@@ -180,7 +185,8 @@
 .bhero__facts .ic { width: 20px; height: 20px; color: var(--terra-light); }
 @media (max-width: 900px) {
   .bhero { min-height: 0; }
-  .bhero__media { position: relative; height: 62vw; min-height: 250px; max-height: 440px; }
+  /* overflow: 사진이 처음 1.08배에서 줄어드는 동안 사진 아래 끝이 그라데이션 밖으로 삐져나와 띠처럼 보이던 것을 막는다 */
+  .bhero__media { position: relative; overflow: hidden; height: 62vw; min-height: 250px; max-height: 440px; }
   .bhero__media::after { background: linear-gradient(0deg, var(--green-950) 2%, rgba(15, 36, 31, 0) 50%); }
   .bhero__media img { object-position: 66% 24%; }
   .bhero__inner { position: relative; margin-top: -48px; padding-block: 0 44px; }
@@ -299,6 +305,8 @@
 .tracks__quiz span { display: grid; font-size: 14px; line-height: 1.45; color: var(--muted); }
 .tracks__quiz b { font-size: 16px; color: var(--green-900); }
 a.tracks__quiz { width: fit-content; }
+/* 홈: 두 갈래 카드보다 먼저 보이도록 제목 바로 아래에 둔다 */
+.tracks__quiz--top { margin: 0 auto 28px; }
 @media (max-width: 900px) { .tracks__grid { grid-template-columns: 1fr; } .tracks__quiz { width: 100%; } }
 
 /* ---------- 수치 타일 (kfreeman 'Fun fact' 4칸, 한 칸만 강조색) ---------- */
@@ -408,6 +416,12 @@ a.tracks__quiz { width: fit-content; }
 .sslide__chip { font-size: 13px; font-weight: 700; letter-spacing: .04em; color: var(--terra-light); }
 .sslide h3 { font-family: var(--font-serif); font-weight: 400; font-size: clamp(21px, 2.2vw, 27px); line-height: 1.45; letter-spacing: -.02em; }
 .sslide h3 a:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* 카드 어디를 눌러도 제목 링크로 간다 (제목만 누를 수 있던 것을 카드 전체로) */
+.sslide { position: relative; }
+.sslide h3 a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.sslide h3 a:focus-visible { outline: none; }
+.sslide:has(h3 a:focus-visible) { outline: 2px solid var(--terra-light); outline-offset: 3px; }
+.sslide:hover { border-color: rgba(255, 255, 255, .28); }
 .sslide__sum { font-size: 15.5px; color: rgba(255, 255, 255, .78); }
 .sslide__meta { margin-top: auto; font-size: 13.5px; color: rgba(255, 255, 255, .6); }
 .stories .disclaim { color: rgba(255, 255, 255, .66); }

@@ -32,6 +32,8 @@
   var CAFE_TOAST = '네이버 카페에 올리신 글입니다. 실제 사이트에서는 이 사이트 안의 글 화면으로 열립니다.';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  /* 서식·비자 번호(I-864, H-1B)가 하이픈에서 두 줄로 갈리지 않게 하이픈 뒤에 단어 잇기 문자(U+2060)를 넣는다 (build.py nobr와 같은 규칙) */
+  function nobr(s) { return String(s == null ? '' : s).replace(/([A-Za-z0-9])-(?=[A-Za-z0-9])/g, '$1-\u2060'); }
   function ic(n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; }
   var dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' });
   function ymd(ts) { return dayFmt.format(new Date(ts)); }               /* 2026-11-17 */
@@ -114,18 +116,18 @@
   function newsTile(p) {
     var l = link(p);
     return '<li class="ntl"><a href="' + l.href + '"' + l.attrs + '><span class="ntl__code" aria-hidden="true">' + esc(tileCode(p)) + '</span>' +
-      '<time datetime="' + ymd(p.published_at) + '">' + dot(p.published_at) + '</time><h3>' + esc(p.title) + nw(l) + '</h3>' +
+      '<time datetime="' + ymd(p.published_at) + '">' + dot(p.published_at) + '</time><h3>' + esc(nobr(p.title)) + nw(l) + '</h3>' +
       '<span class="ntl__cat">' + TYPE[p.type] + '</span></a></li>';
   }
   function colRow(p) {
     var l = link(p);
     return '<li><a href="' + l.href + '"' + l.attrs + '><span class="colrow__meta"><time datetime="' + ymd(p.published_at) + '">' + dot(p.published_at) + '</time>' +
-      '<span class="chip">' + TYPE[p.type] + '</span>' + newBadge(p) + '</span><h3>' + esc(p.title) + nw(l) + '</h3><p>' + esc(sum1(p)) + '</p></a></li>';
+      '<span class="chip">' + TYPE[p.type] + '</span>' + newBadge(p) + '</span><h3>' + esc(nobr(p.title)) + nw(l) + '</h3><p>' + esc(nobr(sum1(p))) + '</p></a></li>';
   }
   function storySlide(p) {
     var l = link(p);
     return '<li class="sslide"><span class="sslide__q" aria-hidden="true">' + ic('quote') + '</span><p class="sslide__chip">' + esc((p.tags || []).slice(0, 2).join(' · ') || '승인 사례') + '</p>' +
-      '<h3><a href="' + l.href + '"' + l.attrs + '>' + esc(p.title) + nw(l) + '</a></h3><p class="sslide__sum">' + esc(sum1(p)) + '</p>' +
+      '<h3><a href="' + l.href + '"' + l.attrs + '>' + esc(nobr(p.title)) + nw(l) + '</a></h3><p class="sslide__sum">' + esc(nobr(sum1(p))) + '</p>' +
       '<p class="sslide__meta"><time datetime="' + ymd(p.published_at) + '">' + dot(p.published_at) + '</time> · 김형걸 변호사</p></li>';
   }
   /* 홈 영상 칸: 글에 넣은 유튜브 영상 (A: 숏츠 카드, B: 영상 칼럼 카드) */
@@ -153,11 +155,15 @@
     $$('[data-ticker] .ticker__item').forEach(function (a, i) {
       var p = news[i];
       if (!p) return;
+      /* 목록이 아니라 그 글로 바로 간다: 사이트 글은 글 화면, 블로그 글은 새 창, 카페 글은 안내 */
       var l = link(p);
-      a.setAttribute('href', internal(p) ? l.href : 'news.html');
+      a.setAttribute('href', internal(p) ? l.href : p.external_url || '#');
+      ['target', 'rel', 'data-toast'].forEach(function (k) { a.removeAttribute(k); });
+      if (l.ext) { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener'); }
+      else if (!internal(p)) a.setAttribute('data-toast', CAFE_TOAST);
       var d = $('.ticker__date', a), t = $('.ticker__title', a);
       if (d) d.textContent = dot(p.published_at);
-      if (t) t.textContent = p.title;
+      if (t) t.innerHTML = esc(p.title) + nw(l);
     });
   }
   function fillVb(el, vb) {
@@ -166,9 +172,9 @@
     var month = $('.vb-card__month, .vb__month, .board-pin__month', el);
     if (month) month.innerHTML = bulletinMonth(vb) + '<span>월</span>';
     var h = $('h2, h3', el);
-    if (h) h.textContent = vb.title;
+    if (h) h.textContent = nobr(vb.title);
     var desc = $('.vb__desc, [data-live-vb-desc]', el);
-    if (desc) desc.textContent = sum1(vb);
+    if (desc) desc.textContent = nobr(sum1(vb));
     var btn = $('a.btn', el);
     if (btn) {
       btn.setAttribute('href', internal(vb) ? l.href : vb.external_url || 'news.html?cat=bulletin');

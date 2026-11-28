@@ -47,6 +47,15 @@ def E(s):
     return html.escape(s, quote=True)
 
 
+# 서식·비자 번호(I-864, A-Number, H-1B)가 하이픈에서 두 줄로 갈리지 않게 하이픈 뒤에 단어 잇기 문자(U+2060)를 넣는다.
+# 화면에는 보이지 않는다. 검색용 data-text(search_text)에는 쓰지 않는다. live.js의 nobr()와 같은 규칙.
+NOBR_HYPHEN = re.compile(r"(?<=[A-Za-z0-9])-(?=[A-Za-z0-9])")
+
+
+def nobr(s):
+    return NOBR_HYPHEN.sub("-\u2060", s)
+
+
 def ic(name):
     return '<svg class="ic" aria-hidden="true"><use href="#i-%s"/></svg>' % name
 
@@ -125,18 +134,20 @@ def skip(label="본문으로 건너뛰기"):
 
 
 def ticker():
+    """맨 위 최신 소식 띠. 누르면 목록이 아니라 그 글로 간다(블로그 글은 새 창). live.js fillTicker가 같은 규칙으로 바꿔 채운다."""
+    items = ""
+    for p in posts(board="news")[:3]:
+        href, attrs = post_link(p)
+        items += ('<a class="ticker__item" href="%s"%s><span class="ticker__date">%s</span><span class="ticker__title">%s%s</span></a>'
+                  % (href, attrs, p["date"], E(p["title"]), new_win(p)))
     return """<div class="ticker" data-ticker>
   <div class="container">
     <span class="ticker__label">NEW</span>
-    <div class="ticker__viewport">
-      <a class="ticker__item" href="news.html"><span class="ticker__date">2026.11.17</span><span class="ticker__title">연방법원, 유학생 체류기간 제한 규칙 전면 취소</span></a>
-      <a class="ticker__item" href="news.html"><span class="ticker__date">2026.11.11</span><span class="ticker__title">승인된 취업비자, 연장 심사 강화 움직임</span></a>
-      <a class="ticker__item" href="news.html?cat=bulletin"><span class="ticker__date">2026.10.27</span><span class="ticker__title">2026년 11월 영주권 문호 정리</span></a>
-    </div>
+    <div class="ticker__viewport">{items}</div>
     <a class="ticker__more" href="news.html">이민법 소식 전체 {arrow}</a>
   </div>
 </div>
-""".format(arrow=ic("arrow"))
+""".format(items=items, arrow=ic("arrow"))
 
 
 LANG_KO = ('<div class="lang" role="group" aria-label="언어 선택"><a href="index.html" aria-current="true">KO</a>'
@@ -164,7 +175,12 @@ def current(key, active, section):
     return ""
 
 
+# 모바일 메뉴를 시안 B 모양으로 그릴지. header()가 정하고 바로 뒤에 불리는 mnav()가 읽는다.
+MNAV_B = [False]
+
+
 def header(t, active, section=None):
+    MNAV_B[0] = t["key"] == "b"
     if t["key"] == "b":
         return header_b(t, active, section)
     items ="".join('<li><a href="%s"%s>%s</a></li>' % (h, current(k, active, section), l) for h, l, k in NAV)
@@ -186,18 +202,28 @@ def header(t, active, section=None):
 
 
 def mnav(active, section=None):
-    links = "".join('<a class="mnav__link" href="%s"%s>%s %s</a>' % (h, current(k, active, section), l, ic("arrow"))
-                    for h, l, k in NAV)
+    """모바일 메뉴 서랍. 시안 B는 업무분야 4개를 '업무분야' 아래에 펼쳐 두어 한 번에 가게 하고,
+    비어 있던 아래쪽에 1분 비자 진단·상담 신청서 버튼을 둔다."""
+    links = ""
+    for h, l, k in NAV:
+        links += '<a class="mnav__link" href="%s"%s>%s %s</a>' % (h, current(k, active, section), l, ic("arrow"))
+        if k == "practice" and MNAV_B[0]:
+            links += '<div class="mnav__sub">%s</div>' % "".join(
+                '<a href="%s">%s</a>' % (HUBS[x]["slug"], HUBS[x]["name"]) for x in HUB_ORDER)
+    extra = ""
+    if MNAV_B[0]:
+        extra = ('<div class="mnav__more"><button class="btn btn--ghost" type="button" data-quiz-open>%s1분 비자 진단</button>'
+                 '<a class="btn btn--ghost" href="contact.html#form">%s상담 신청서</a></div>\n    ' % (ic("compass"), ic("pen")))
     return """<div class="mnav" id="mnav" role="dialog" aria-modal="true" aria-label="모바일 메뉴">
   <button class="mnav__close" type="button" aria-label="메뉴 닫기" data-nav-close>{close}</button>
   {links}
   {lang}
   <div class="mnav__cta">
-    <a class="btn btn--kakao btn--lg" href="#" {kakao}>{chat}카카오톡 상담</a>
+    {extra}<a class="btn btn--kakao btn--lg" href="#" {kakao}>{chat}카카오톡 상담</a>
     <a class="btn btn--primary btn--lg" href="{tel}">{phone_ic}{phone}</a>
   </div>
 </div>
-""".format(close=ic("close"), links=links, lang=LANG_KO, kakao=KAKAO, chat=ic("chat"), tel=TEL,
+""".format(close=ic("close"), links=links, lang=LANG_KO, extra=extra, kakao=KAKAO, chat=ic("chat"), tel=TEL,
            phone_ic=ic("phone"), phone=PHONE)
 
 
@@ -1670,11 +1696,11 @@ def footer_b(page_note):
       </div>
       <div>
         <p class="footer-title">연락처</p>
-        <ul class="footer-contact">
+        <ul class="footer-contact footer-contact--b">
           <li>{phone_ic}<a href="{tel}">{phone}</a></li>
-          <li>{chat}<span>카카오톡 ID hkimlaw16</span></li>
+          <li>{chat}<a href="#" {kakao}>카카오톡 ID hkimlaw16</a></li>
           <li>{mail}<a href="mailto:{email}">{email}</a></li>
-          <li>{pin}<span>{a1}<br>{a2}</span></li>
+          <li>{pin}<a href="https://maps.google.com/?q={q}" target="_blank" rel="noopener">{a1}<br>{a2}<span class="sr-only"> (Google 지도, 새 창)</span></a></li>
         </ul>
       </div>
       <div>
@@ -1699,7 +1725,7 @@ def footer_b(page_note):
   </div>
 </footer>
 """.format(logo=logo(), sig=B_SIGNATURE, pin=ic("pin"), a1=ADDR1, a2=ADDR2, phone_ic=ic("phone"), tel=TEL, phone=PHONE,
-           chat=ic("chat"), mail=ic("mail"), email=EMAIL, kbs=KBS_POST, vb=VB_URL, legal=footer_legal(page_note))
+           chat=ic("chat"), kakao=KAKAO, q=MAP_Q, mail=ic("mail"), email=EMAIL, kbs=KBS_POST, vb=VB_URL, legal=footer_legal(page_note))
 
 
 def callband_b(title, text, href, btn="김형걸 변호사 상담 예약", tel_label="바로 전화"):
@@ -1820,14 +1846,14 @@ def news_tile(p):
     href, attrs = post_link(p)
     return ('<li class="ntl"><a href="%s"%s><span class="ntl__code" aria-hidden="true">%s</span>'
             '<time datetime="%s">%s</time><h3>%s%s</h3><span class="ntl__cat">%s</span></a></li>'
-            % (href, attrs, tile_code(p), iso(p["date"]), p["date"], E(p["title"]), new_win(p), TYPE_LABEL[p["type"]]))
+            % (href, attrs, tile_code(p), iso(p["date"]), p["date"], E(nobr(p["title"])), new_win(p), TYPE_LABEL[p["type"]]))
 
 
 def col_row(p):
     href, attrs = post_link(p)
     return ('<li><a href="%s"%s><span class="colrow__meta"><time datetime="%s">%s</time><span class="chip">%s</span></span>'
             '<h3>%s%s</h3><p>%s</p></a></li>'
-            % (href, attrs, iso(p["date"]), p["date"], TYPE_LABEL[p["type"]], E(p["title"]), new_win(p), E(p["sum"])))
+            % (href, attrs, iso(p["date"]), p["date"], TYPE_LABEL[p["type"]], E(nobr(p["title"])), new_win(p), E(nobr(p["sum"]))))
 
 
 def story_slide(p):
@@ -1835,7 +1861,7 @@ def story_slide(p):
     return ('<li class="sslide"><span class="sslide__q" aria-hidden="true">%s</span><p class="sslide__chip">%s</p>'
             '<h3><a href="%s"%s>%s%s</a></h3><p class="sslide__sum">%s</p>'
             '<p class="sslide__meta"><time datetime="%s">%s</time> · 김형걸 변호사 블로그</p></li>'
-            % (ic("quote"), " · ".join(p["tags"][:2]), href, attrs, E(p["title"]), new_win(p), E(p["sum"]), iso(p["date"]), p["date"]))
+            % (ic("quote"), " · ".join(p["tags"][:2]), href, attrs, E(nobr(p["title"])), new_win(p), E(nobr(p["sum"])), iso(p["date"]), p["date"]))
 
 
 # ---------------------------------------------------------------------------
@@ -1860,8 +1886,9 @@ def page_home_b(t):
       <h1 class="bhero__title" id="hero-title" data-reveal data-delay="1">복잡한 이민법,<br>끝까지 <em>직접</em><br>챙기겠습니다</h1>
       <p class="bhero__firm" data-reveal data-delay="2"><strong>김형걸 변호사</strong><span lang="en">Law Offices of Vincent Kim</span></p>
       <p class="bhero__lead" data-reveal data-delay="2">영주권·비자·시민권·추방재판. 첫 상담부터 결과까지 변호사가 직접 듣고, 직접 설명하고, 직접 챙깁니다.</p>
-      <div class="bhero__cta" data-reveal data-delay="3">
+      <div class="bhero__cta" data-reveal data-delay="3" data-hero-cta>
         <a class="btn btn--primary btn--lg" href="#reach">상담 예약하기 {arrow}</a>
+        <a class="btn btn--ghost btn--lg bhero__call" href="{tel}">{phone_ic}전화 상담</a>
       </div>
       <a class="bhero__phone" href="{tel}" data-reveal data-delay="4"><span>전화·카카오톡 상담</span><strong>{phone}</strong></a>
     </div>
@@ -1875,7 +1902,7 @@ def page_home_b(t):
     </ul>
   </div>
 </section>
-""".format(arrow=ic("arrow"), tel=TEL, phone=PHONE)
+""".format(arrow=ic("arrow"), tel=TEL, phone=PHONE, phone_ic=ic("phone"))
 
     intro = """<section class="section intro intro--home" id="intro" aria-labelledby="intro-title">
   <div class="container intro__grid">
@@ -1893,8 +1920,8 @@ def page_home_b(t):
     tracks = """<section class="section tracks" id="practice" aria-labelledby="tracks-title">
   <div class="container">
     {head}
+    <button class="tracks__quiz tracks__quiz--top" type="button" data-quiz-open>{compass}<span><b>어느 쪽인지 잘 모르겠다면</b>질문 세 개로 1분 비자 진단</span>{arrow}</button>
     {grid}
-    <button class="tracks__quiz" type="button" data-quiz-open>{compass}<span><b>어느 쪽인지 잘 모르겠다면</b>질문 세 개로 1분 비자 진단</span>{arrow}</button>
   </div>
 </section>
 """.format(head=bhead("Practice areas", "어떤 <em>길</em>이 필요하신가요?", "tracks-title",
@@ -1923,7 +1950,7 @@ def page_home_b(t):
   </div>
 </section>
 """.format(head=bhead("Immigration news", "미국 이민법 <em>최신 소식</em>", "news-title", center=True, light=True),
-           vb_title=E(vb["title"]), vb_sum=E(vb["sum"]), vb_href=vb_href, vb_attrs=vb_attrs, ur=ic("arrow-ur"),
+           vb_title=E(nobr(vb["title"])), vb_sum=E(nobr(vb["sum"])), vb_href=vb_href, vb_attrs=vb_attrs, ur=ic("arrow-ur"),
            tiles="".join(news_tile(p) for p in news), arrow=ic("arrow"))
 
     colarc = """<section class="section colarc" id="columns" aria-labelledby="col-title">
@@ -1966,7 +1993,7 @@ def page_home_b(t):
           <p class="reach__lead">첫 상담부터 김형걸 변호사가 직접 듣습니다. 한국에 계셔도 전화·화상·카카오톡으로 상담할 수 있습니다.</p>
         </div>
         <ul class="reach__info">
-          <li>{pin}<span><small>사무실</small>{a1}<br>{a2}</span></li>
+          <li>{pin}<span><small>사무실</small><a href="https://maps.google.com/?q={q}" target="_blank" rel="noopener">{a1}<br>{a2}<span class="sr-only"> (Google 지도, 새 창)</span></a></span></li>
           <li>{phone_ic}<span><small>전화</small><a href="{tel}">{phone}</a></span></li>
           <li>{chat}<span><small>카카오톡</small><a href="#" {kakao}>ID hkimlaw16</a></span></li>
           <li>{mail}<span><small>이메일</small><a href="mailto:{email}">{email}</a></span></li>
@@ -1977,7 +2004,7 @@ def page_home_b(t):
           <div class="field"><label for="r-name">이름 <span class="req">*</span></label><input id="r-name" name="name" autocomplete="name" required></div>
           <div class="field"><label for="r-phone">전화번호 <span class="req">*</span></label><input id="r-phone" name="phone" type="tel" autocomplete="tel" placeholder="(213) 000-0000" required></div>
           <div class="field"><label for="r-area">상담 분야</label><select id="r-area" name="area"><option value="">잘 모르겠어요</option>{areas}</select></div>
-          <div class="field full"><label for="r-msg">상담 내용 <span class="req">*</span></label><textarea id="r-msg" name="message" maxlength="1000" required placeholder="현재 상황을 간단히 적어 주세요. 여권번호·A-Number·SSN 같은 민감한 정보는 적지 마세요."></textarea></div>
+          <div class="field full"><label for="r-msg">상담 내용 <span class="req">*</span></label><textarea id="r-msg" name="message" maxlength="1000" required placeholder="현재 상황을 간단히 적어 주세요. 여권번호·A-&#8288;Number·SSN 같은 민감한 정보는 적지 마세요."></textarea></div>
           <label class="check full"><input type="checkbox" name="agree" required><span>(필수) 상담 연락을 위한 개인정보 수집·이용(12개월 보관 후 삭제)에 동의하며, 문의만으로 변호사-의뢰인 관계가 성립하지 않는다는 점을 확인했습니다.</span></label>
           <button class="btn btn--primary btn--lg btn--block full" type="submit">상담 신청 보내기 {arrow}</button>
           <p class="form-note full">이메일·희망 일시까지 남기시려면 <a href="contact.html#form">자세한 상담 신청서</a>를 이용하세요. 시안 화면이라 실제로 전송되지는 않습니다.</p>
@@ -1986,7 +2013,7 @@ def page_home_b(t):
     </div>
   </div>
 </section>
-""".format(head=bhead("Contact", "혼자 <em>고민하지</em><br>마세요", "reach-title", light=True), pin=ic("pin"), a1=ADDR1,
+""".format(head=bhead("Contact", "혼자 <em>고민하지</em><br>마세요", "reach-title", light=True), pin=ic("pin"), q=MAP_Q, a1=ADDR1,
            a2=ADDR2, phone_ic=ic("phone"), tel=TEL, phone=PHONE, chat=ic("chat"), kakao=KAKAO, mail=ic("mail"), email=EMAIL,
            areas=areas, arrow=ic("arrow"))
 

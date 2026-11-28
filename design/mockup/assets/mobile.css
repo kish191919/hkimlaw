@@ -663,6 +663,59 @@
   html[data-theme="b"] .related .col-card { gap: 12px; }
   html[data-theme="b"] .related .col-card__art { aspect-ratio: 16 / 10; border-radius: 20px; }
 
+  /* =====================================================================
+     B안 휴대폰 다듬기 (2026-11-28 점검 반영)
+     ===================================================================== */
+  /* 헤더: 높이를 80 → 64px로 줄이고 로고 아래 영문 줄은 뺀다(10.5px라 읽히지 않음).
+     아래로 읽어 내려가면 헤더를 접고 위로 올리면 다시 보인다(mockup.js가 html.hdr-hidden을 붙임).
+     헤더 바로 아래 붙는 페이지 안 메뉴(.subnav)도 함께 올라간다. */
+  html[data-theme="b"] { --header-h: 64px; }
+  html[data-theme="b"] .site-header { transition: transform .3s cubic-bezier(.22, .8, .24, 1), background-color .35s, box-shadow .35s; }
+  html[data-theme="b"].hdr-hidden .site-header { transform: translateY(-100%); box-shadow: none; }
+  html[data-theme="b"] .subnav { transition: top .3s cubic-bezier(.22, .8, .24, 1); }
+  html[data-theme="b"].hdr-hidden .subnav { top: 0; }
+  html[data-theme="b"] .site-header .logo__mark { width: 42px; height: 42px; }
+  html[data-theme="b"] .site-header .logo__en { display: none; }
+  html[data-theme="b"] .site-header .logo__ko { font-size: 18px; }
+
+  /* 맨 위 소식 띠: 홈에서는 숨긴다(같은 소식이 홈 중간 '최신 소식'에 있다). 다른 화면에서는 띠 높이 전체를 누를 수 있게 */
+  html[data-theme="b"].is-home .ticker { display: none; }
+  .ticker__viewport { height: 42px; }
+
+  /* 히어로: 사진을 낮춰 경력 숫자 띠까지 첫 화면에 들어오게 하고, 큰 전화번호 대신 상담 예약 옆에 '전화 상담' 버튼 */
+  .bhero__media { height: 50vw; min-height: 0; }
+  .bhero__phone { display: none; }
+  .bhero__cta { flex-wrap: nowrap; gap: 8px; }
+  .bhero__cta .btn { flex: 1 1 0; min-width: 0; padding-inline: 12px; }
+  .bhero__cta .bhero__call { display: inline-flex; flex: 0.8 1 0; }
+  .bhero__cta .bhero__call .ic { width: 18px; height: 18px; }
+
+  /* 비자 진단 버튼을 두 갈래 위로 옮겼다 */
+  .tracks__quiz--top { margin: 0 0 16px; }
+
+  /* 승인 사례: 휴대폰에서는 옆으로 넘기고 점이 위치를 알려 주므로 이전·다음 버튼은 뺀다 */
+  .stories .car-nav { display: none; }
+
+  /* 간단 문의: 카드를 화면 끝까지 넓혔으므로 구역 위아래 여백과 그림자를 없앤다(어두운 구역 사이 흰 띠).
+     '빠른 상담'으로 오면 제목 바로 아래 신청서가 보이게, 연락처 목록은 신청서 아래로 내린다. */
+  .section.reach { padding-block: 0; }
+  .reach__card { display: flex; flex-direction: column; box-shadow: none; }
+  .reach__top { display: contents; }
+  .reach__top > div { margin-bottom: 22px; }
+  .reach__form { order: 1; }
+  .reach__info { order: 2; margin-top: 26px; padding-top: 22px; border-top: 1px solid rgba(255, 255, 255, .14); }
+  /* 글자 모양은 그대로 두고 누르는 영역만 위아래로 넓힌다 */
+  .reach__info a { display: inline-block; padding-block: 10px; margin-block: -10px; }
+
+  /* 푸터: 연락처는 한 줄에 하나(카카오톡·주소도 링크), 링크마다 누르는 높이 40px 이상 */
+  html[data-theme="b"] .footer-contact--b { display: grid; gap: 0; }
+  html[data-theme="b"] .footer-contact--b a { display: inline-block; padding-block: 10px; }
+  html[data-theme="b"] .footer-contact--b .ic { margin-top: 13px; }
+  html[data-theme="b"] .footer-links { gap: 0; }
+  html[data-theme="b"] .footer-links a { display: inline-block; padding-block: 10px; }
+  html[data-theme="b"] .footer-legal nav { gap: 0 18px; }
+  html[data-theme="b"] .footer-legal nav a { display: inline-block; padding-block: 10px; }
+
   /* B안 게시판 행은 테두리 있는 카드라 안쪽 여백을 남긴다 */
   html[data-theme="b"] .brows { gap: 8px; }
   html[data-theme="b"] .brow a { padding: 14px 16px; }

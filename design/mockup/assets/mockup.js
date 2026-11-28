@@ -93,9 +93,18 @@
 
   /* ---------- 헤더 · 맨 위로 ---------- */
   var header = $('[data-header]');
+  /* 휴대폰: 아래로 읽어 내려가면 헤더를 접고, 조금이라도 위로 올리면 다시 보인다(html.hdr-hidden, CSS는 mobile.css 시안 B).
+     메뉴가 열려 있거나 맨 위 근처에서는 접지 않는다. */
+  var lastY = window.scrollY || 0;
   function onScroll() {
     var y = window.scrollY || window.pageYOffset;
     if (header) header.classList.toggle('is-scrolled', y > 10);
+    var dy = y - lastY;
+    if (Math.abs(dy) > 6) {
+      var hide = dy > 0 && y > 240 && !document.body.classList.contains('nav-open');
+      document.documentElement.classList.toggle('hdr-hidden', hide);
+      lastY = y;
+    }
     updateProcess();
     updateProgress();
   }
@@ -158,6 +167,15 @@
     });
   }, { rootMargin: '0px 0px -8% 0px', threshold: 0.06 }) : null;
   $$('[data-reveal]').forEach(function (el) { revealIO ? revealIO.observe(el) : el.classList.add('is-in'); });
+
+  /* ---------- 히어로 상담 버튼이 보이는 동안은 하단 상담 바를 내려 둔다 (html.hero-cta-in, CSS는 b/style.css) ----------
+     같은 버튼이 한 화면에 두 번 보이지 않게. 스크립트가 없으면 클래스가 붙지 않아 하단 바는 늘 보인다. */
+  var heroCta = $('[data-hero-cta]');
+  if (heroCta && hasIO) {
+    new IntersectionObserver(function (entries) {
+      document.documentElement.classList.toggle('hero-cta-in', entries[0].isIntersecting);
+    }).observe(heroCta);
+  }
 
   /* ---------- 숫자 카운터 ---------- */
   function fmt(n) { return n.toLocaleString('en-US'); }
