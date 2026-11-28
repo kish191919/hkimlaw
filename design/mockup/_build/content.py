@@ -362,7 +362,7 @@ HUBS = {
             ("비자가 승인됐는데 연장도 쉽게 되나요?", "연장 심사는 처음 승인과 별개로 다시 이루어집니다. 최근 연장 심사가 까다로워지는 흐름이 있어 만료 전에 여유 있게 준비하는 것이 좋습니다."),
         ],
         links=[
-            ("USCIS 비이민 취업 비자 안내", "https://www.uscis.gov/working-in-the-united-states/temporary-workers"),
+            ("USCIS 비이민 취업 비자 안내", "https://www.uscis.gov/working-in-the-united-states/temporary-nonimmigrant-workers"),
             ("주한미국대사관", "https://kr.usembassy.gov/ko/"),
             ("I-94 출입국 기록 조회", "https://i94.cbp.dhs.gov/"),
             ("ESTA 공식 신청 사이트", "https://esta.cbp.dhs.gov/"),

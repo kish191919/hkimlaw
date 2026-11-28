@@ -137,6 +137,26 @@
   }
   $$('[data-nav-close], .mnav a').forEach(function (el) { el.addEventListener('click', function () { setNav(false); }); });
 
+  /* ---------- 헤더 드롭다운 (B): 열림 상태 알리기, Esc로 닫기 ----------
+     여는 것은 CSS(:hover, :focus-within)가 한다. 여기서는 aria-expanded 를 맞추고, Esc를 누르면 위 메뉴 링크로 초점을 돌리며 접는다. */
+  $$('.has-drop').forEach(function (li) {
+    var top = li.querySelector(':scope > a');
+    if (!top) return;
+    function sync() { top.setAttribute('aria-expanded', String(!li.classList.contains('is-shut') && (li.matches(':hover') || li.contains(document.activeElement)))); }
+    top.setAttribute('aria-haspopup', 'true');
+    top.setAttribute('aria-expanded', 'false');
+    li.addEventListener('mouseenter', function () { li.classList.remove('is-shut'); sync(); });
+    li.addEventListener('mouseleave', function () { li.classList.remove('is-shut'); setTimeout(sync, 0); });
+    li.addEventListener('focusin', sync);
+    li.addEventListener('focusout', function () { setTimeout(function () { if (!li.contains(document.activeElement)) li.classList.remove('is-shut'); sync(); }, 0); });
+    li.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      li.classList.add('is-shut');
+      top.focus();
+      sync();
+    });
+  });
+
   /* ---------- 최신 소식 띠 ---------- */
   $$('[data-ticker]').forEach(function (t) {
     var items = $$('.ticker__item', t);
@@ -146,7 +166,15 @@
     if (items.length < 2) return;
     t.addEventListener('mouseenter', function () { hover = true; });
     t.addEventListener('mouseleave', function () { hover = false; });
-    t.addEventListener('focusin', function () { hover = true; });
+    /* Tab으로 들어오면 초점을 받은 항목을 보이게 바꾼다 (투명한 항목에 초점이 가서 화면에 아무것도 안 보이던 문제) */
+    t.addEventListener('focusin', function (e) {
+      hover = true;
+      var k = items.indexOf(e.target.closest('.ticker__item'));
+      if (k < 0 || k === i) return;
+      items.forEach(function (it) { it.classList.remove('is-active', 'is-leaving'); });
+      i = k;
+      items[i].classList.add('is-active');
+    });
     t.addEventListener('focusout', function () { hover = false; });
     setInterval(function () {
       if (hover || document.body.classList.contains('motion-paused')) return;
@@ -538,10 +566,24 @@
   $$('[data-carousel]').forEach(function (c) {
     var track = $('[data-carousel-track]', c);
     if (!track) return;
-    var go = function (dir) { track.scrollBy({ left: dir * track.clientWidth * 0.8, behavior: reduce ? 'auto' : 'smooth' }); };
+    /* 한 번에 카드 한 장씩 넘긴다(카드 폭 + 간격). 처음·끝에서는 그쪽 버튼을 끈다 */
+    var go = function (dir) {
+      var card = track.firstElementChild;
+      var gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+      var step = card ? card.getBoundingClientRect().width + gap : track.clientWidth * 0.8;
+      track.scrollBy({ left: dir * step, behavior: reduce ? 'auto' : 'smooth' });
+    };
     var prev = $('[data-carousel-prev]', c), next = $('[data-carousel-next]', c);
+    function edge() {
+      var max = track.scrollWidth - track.clientWidth - 2;
+      if (prev) prev.disabled = track.scrollLeft <= 2;
+      if (next) next.disabled = track.scrollLeft >= max;
+    }
     if (prev) prev.addEventListener('click', function () { go(-1); });
     if (next) next.addEventListener('click', function () { go(1); });
+    track.addEventListener('scroll', function () { window.requestAnimationFrame(edge); }, { passive: true });
+    window.addEventListener('resize', edge);
+    edge();
   });
 
   /* ---------- 게시판: 분류 · 업무분야 · 검색 · 페이지 ---------- */
@@ -647,11 +689,19 @@
   var FORM_EN = (document.documentElement.lang || '').slice(0, 2) === 'en';
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   function telOk(v) { var d = v.replace(/\D/g, ''); return /^[\d\s()+.\-]+$/.test(v) && d.length >= 7 && d.length <= 15; }
+  /* 한국에서 신청하는지: '현재 계신 곳'이 한국이거나, 국가 번호가 +82이거나, 전화번호가 +82·010으로 시작.
+     이때만 개인정보 국외 이전 동의(한국 개인정보 보호법)를 따로 받는다. 서버(submit_inquiry)도 같은 규칙으로 확인한다. */
+  function fromKorea(f) {
+    var c = f.querySelector('[name="country"]'), cc = f.querySelector('[name="cc"]'), ph = f.querySelector('[name="phone"]');
+    var country = c ? String(c.value) : '';
+    var digits = ph ? String(ph.value).replace(/[^\d+]/g, '') : '';
+    return country === '한국' || country === 'Korea' || (cc && cc.value === '+82') || /^(\+?82|010)/.test(digits);
+  }
   function syncConditional(f) {
     $$('[data-show-if]', f).forEach(function (box) {
       var rule = box.getAttribute('data-show-if').split('=');
-      var picked = f.querySelector('[name="' + rule[0] + '"]:checked');
-      box.hidden = !(picked && picked.value === rule[1]);
+      if (rule[0] === 'korea') { box.hidden = !fromKorea(f); }
+      else { var picked = f.querySelector('[name="' + rule[0] + '"]:checked'); box.hidden = !(picked && picked.value === rule[1]); }
       $$('[data-req-if-shown]', box).forEach(function (inp) { inp.required = !box.hidden; });
       if (box.hidden) box.classList.remove('is-invalid');
     });
@@ -662,6 +712,75 @@
       if (ta) c.textContent = fmt(ta.value.length) + ' / ' + fmt(parseInt(ta.getAttribute('maxlength') || '1000', 10));
     });
   }
+  /* ---------- 상담 신청 보내기 ----------
+     Supabase 함수 submit_inquiry 로 보낸다(_build/supabase/migrations/004_inquiries.sql). 표에 직접 쓰지 않는다.
+     서버가 칸 검사·스팸 방지(숨은 칸 website)·횟수 제한을 다시 한다. 실패하면 쓴 내용을 지우지 않고 전화·이메일을 안내한다.
+     CONSENT_VERSION: 동의 문구를 고치면 날짜를 바꾼다(서버에 동의 기록과 함께 남는다). */
+  var CONSENT_VERSION = '2026-11-28';
+  var FAIL_MSG = FORM_EN
+    ? 'We could not send your request. Please call (213) 703-6828 or email vinkimlaw@gmail.com. Your text is still in the form.'
+    : '신청서를 보내지 못했습니다. 쓰신 내용은 그대로 있습니다. 전화 (213) 703-6828 또는 이메일 vinkimlaw@gmail.com으로 연락해 주세요.';
+  var ERR_MSG = {
+    rate_limited: FORM_EN ? 'Too many requests from this connection. Please try again later or call us.' : '짧은 시간에 신청이 많아 잠시 막았습니다. 조금 뒤에 다시 보내시거나 전화 주세요.',
+    consent_required: FORM_EN ? 'Please check the required consent.' : '필수 동의 항목을 확인해 주세요.',
+    overseas_consent_required: FORM_EN ? 'Please agree to the overseas transfer of your information, or call us instead.' : '한국에서 신청하시면 개인정보 국외 이전 동의가 필요합니다. 동의하지 않으시면 전화로 신청해 주세요.'
+  };
+  function fieldVal(f, name) {
+    var el = f.querySelector('[name="' + name + '"]');
+    if (!el) return '';
+    if (el.type === 'radio') { var c = f.querySelector('[name="' + name + '"]:checked'); return c ? c.value : ''; }
+    if (el.type === 'checkbox') return el.checked;
+    return String(el.value).trim();
+  }
+  function setStatus(f, msg, kind) {
+    var s = f.querySelector('[data-form-status]');
+    if (!s) return;
+    s.textContent = msg;
+    s.hidden = !msg;
+    s.className = 'form-status full' + (kind ? ' is-' + kind : '');
+  }
+  function sendInquiry(f, mark) {
+    var btn = f.querySelector('[type="submit"]');
+    var sb = window.VK_SB;
+    if (!sb) { setStatus(f, FAIL_MSG, 'error'); toast(FAIL_MSG); return; }
+    var korea = fromKorea(f);
+    var phone = fieldVal(f, 'phone');
+    var p = {
+      name: fieldVal(f, 'name'), phone_cc: fieldVal(f, 'cc') || (/^(\+?82|010)/.test(phone.replace(/[^\d+]/g, '')) ? '+82' : '+1'),
+      phone: phone, email: fieldVal(f, 'email'), contact: fieldVal(f, 'contact') || 'phone', kakao: fieldVal(f, 'kakao'),
+      country: fieldVal(f, 'country'), area: fieldVal(f, 'area') || 'etc', mode: fieldVal(f, 'mode'), when: fieldVal(f, 'when'),
+      message: fieldVal(f, 'message'), from: fieldVal(f, 'from'),
+      agree_privacy: !!(fieldVal(f, 'agree1') || fieldVal(f, 'agree')), agree_overseas: korea ? !!fieldVal(f, 'agree_overseas') : false,
+      agree_sms: !!fieldVal(f, 'agree_sms'), consent_version: CONSENT_VERSION,
+      page: location.pathname, lang: FORM_EN ? 'en' : 'ko', website: fieldVal(f, 'website')
+    };
+    var label = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.textContent = FORM_EN ? 'Sending…' : '보내는 중…'; }
+    setStatus(f, '', '');
+    sb.rpc('submit_inquiry', { p: p }).then(function (res) {
+      if (btn) { btn.disabled = false; btn.innerHTML = label; }
+      if (res.error) {
+        var code = String(res.error.message || '');
+        var m = /^invalid:(\w+)/.exec(code);
+        var inp = m && f.querySelector('[name="' + (m[1] === 'privacy' ? 'agree1' : m[1]) + '"]');
+        if (inp) { mark(inp, true, ''); inp.focus(); }
+        var msg = ERR_MSG[code] || (m ? (FORM_EN ? 'Please check the highlighted field.' : '표시한 칸을 확인해 주세요.') : FAIL_MSG);
+        setStatus(f, msg, 'error');
+        toast(msg);
+        return;
+      }
+      f.reset();
+      setTimeout(function () { syncConditional(f); syncCounter(f); }, 0);
+      var ok = f.getAttribute('data-msg-ok') || (FORM_EN ? 'Thank you. We received your request and will contact you soon.' : '상담 신청을 받았습니다. 확인한 뒤 남기신 연락처로 연락드리겠습니다.');
+      setStatus(f, ok, 'ok');
+      toast(ok);
+    }, function () {
+      if (btn) { btn.disabled = false; btn.innerHTML = label; }
+      setStatus(f, FAIL_MSG, 'error');
+      toast(FAIL_MSG);
+    });
+  }
+
   $$('form[data-mock-form]').forEach(function (f) {
     f.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -688,9 +807,7 @@
         mark(inp, bad, msg);
       });
       if (firstBad) { firstBad.focus(); toast(badMsg); return; }
-      f.reset();
-      setTimeout(function () { syncConditional(f); syncCounter(f); }, 0);
-      toast(f.getAttribute('data-msg-ok') || (FORM_EN ? 'This is a design mockup, so nothing was sent. The live site sends a confirmation email.' : '시안이라 실제로 전송되지는 않습니다. 실제 사이트에서는 접수 확인 메일이 발송됩니다.'));
+      sendInquiry(f, mark);
     });
     function clear(e) {
       var wrap = e.target.closest('.field, .check');
@@ -719,12 +836,43 @@
   })();
 
   /* ---------- 링크 복사 ---------- */
+  function copyLink(msg) {
+    var url = location.href;
+    var done = function () { toast(msg || '링크를 복사했습니다.'); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done, function () { toast(url); });
+    else toast('링크: ' + url);
+  }
   $$('[data-copy-link]').forEach(function (b) {
+    b.addEventListener('click', function () { copyLink(); });
+  });
+
+  /* ---------- 오시는 길 지도: 누를 때만 Google 지도를 불러온다 ----------
+     개인정보처리방침에 '지도 보기를 누를 때만'이라고 적었으므로, 페이지를 열기만 해서는 Google로 아무것도 가지 않게 한다. */
+  $$('[data-map-load]').forEach(function (b) {
     b.addEventListener('click', function () {
-      var url = location.href;
-      var done = function () { toast('링크를 복사했습니다.'); };
-      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done, function () { toast(url); });
-      else toast('링크: ' + url);
+      var box = b.closest('.visit__map');
+      if (!box || box.querySelector('iframe')) return;
+      var fr = document.createElement('iframe');
+      fr.title = b.getAttribute('data-title') || '';
+      fr.referrerPolicy = 'no-referrer-when-downgrade';
+      fr.src = b.getAttribute('data-src');
+      box.appendChild(fr);
+      fr.focus();
+    });
+  });
+
+  /* ---------- 글 공유 (게시글 상세) ----------
+     페이스북·스레드는 각 서비스의 공유 주소를 새 창으로 연다.
+     카카오톡 공유 창은 카카오 앱 키(JavaScript SDK)가 있어야 하므로, 휴대폰 기본 공유 창(Web Share)을 열고
+     없으면 링크를 복사해 붙여 넣게 한다. 카카오 앱 키가 생기면 여기서 Kakao.Share.sendDefault 로 바꾼다. */
+  $$('[data-share]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var url = location.href, title = document.title;
+      var kind = b.getAttribute('data-share');
+      if (kind === 'facebook') { window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url), '_blank', 'noopener'); return; }
+      if (kind === 'threads') { window.open('https://www.threads.net/intent/post?text=' + encodeURIComponent(title + '\n' + url), '_blank', 'noopener'); return; }
+      if (navigator.share) { navigator.share({ title: title, url: url }).catch(function () { /* 취소 */ }); return; }
+      copyLink('링크를 복사했습니다. 카카오톡 대화창에 붙여 넣어 주세요.');
     });
   });
 

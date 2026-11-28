@@ -56,6 +56,31 @@ def nobr(s):
     return NOBR_HYPHEN.sub("-\u2060", s)
 
 
+# 페이지 본문 글자 전체에 같은 규칙을 한 번 더 건다(2026-11-28). 업무분야 원고·영문 페이지처럼 nobr()를 거치지 않은
+# 글에서도 I-140, E-2, O-1B 가 하이픈에서 갈렸다. 태그 속성(주소·data-text)과 <script>/<style>/<textarea>, <head>는 건드리지 않는다.
+# 전화번호(703-6828)처럼 숫자-숫자는 그대로 둔다(복사해 전화 앱에 붙일 때 보이지 않는 글자가 섞이지 않게).
+NOBR_TEXT = re.compile(r"(?<=[A-Za-z])-(?=[A-Za-z0-9])|(?<=[0-9])-(?=[A-Za-z])")
+RAW_BLOCK = re.compile(r"(<(script|style|textarea)\b.*?</\2>|<[^>]+>)", re.S | re.I)
+
+
+def nobr_html(doc):
+    i = doc.find("<body")
+    if i < 0:
+        return doc
+    head, body = doc[:i], doc[i:]
+    parts = RAW_BLOCK.split(body)
+    out, k = [], 0
+    while k < len(parts):
+        piece = parts[k]
+        if k % 3 == 0:            # 태그 사이의 글자
+            out.append(NOBR_TEXT.sub("-\u2060", piece))
+            k += 1
+        else:                     # 태그 또는 script·style·textarea 덩어리 (뒤따르는 그룹 이름은 건너뛴다)
+            out.append(piece)
+            k += 2
+    return head + "".join(out)
+
+
 def ic(name):
     return '<svg class="ic" aria-hidden="true"><use href="#i-%s"/></svg>' % name
 
@@ -69,17 +94,21 @@ def hub_url(key, anchor=""):
 
 
 def post_link(p):
-    """게시글 링크. 블로그 원문은 새 창, 카페 글은 안내 토스트, 시안 게시글은 post.html."""
+    """게시글 링크. 블로그 원문은 새 창, 카페 글은 카페 첫 화면(새 창, 글마다 주소가 없다), 사이트 글은 post.html?id=."""
     src = p["src"]
     if src == "post":
-        return "post.html", ""
+        return "post.html?id=%d" % SITE_POST_ID, ""
     if src.startswith("blog:"):
         return BLOG + src[5:], ' target="_blank" rel="noopener"'
-    return "#", ' data-toast="네이버 카페에 올리신 글입니다. 실제 사이트에서는 이 사이트 안의 글 화면으로 열립니다."'
+    return CAFE, ' target="_blank" rel="noopener"'
 
 
 def new_win(p):
-    return '<span class="sr-only"> (새 창)</span>' if p["src"].startswith("blog:") else ""
+    return '<span class="sr-only"> (새 창)</span>' if p["src"] != "post" else ""
+
+
+# 사이트 안 게시글(ADIT 예시 글)의 데이터베이스 번호. seed.sql 로 넣은 글 중 source='site' 인 글(2026-11-28 확인: 4번).
+SITE_POST_ID = 4
 
 
 def search_text(p):
@@ -107,7 +136,7 @@ def posts(board=None, hub=None, typ=None):
 # 지금은 모든 페이지가 noindex라 검색에는 나오지 않고, 카카오톡·SNS 미리보기만 이 값을 쓴다.
 # ---------------------------------------------------------------------------
 SITE_BASE = {"a": "https://vk-proposal-a.vercel.app", "b": "https://vk-proposal-b.vercel.app"}
-CURRENT = {"name": None}   # main()이 지금 만드는 파일 이름을 넣는다
+CURRENT = {"name": None, "theme": None}   # main()이 지금 만드는 파일 이름과 시안을 넣는다
 
 
 def page_url(t, name):
@@ -179,10 +208,11 @@ def head(t, title, desc, html_cls="", lang="ko", site="김형걸 이민법 변�
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>{title} | {label} · {site}</title>
-<meta name="description" content="{desc} (디자인 시안)">
+<title>{title} | {site}</title>
+<meta name="description" content="{desc}">
 <meta name="robots" content="noindex, nofollow">
 {seo}<meta name="theme-color" content="{color}">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -220,8 +250,13 @@ def ticker():
 """.format(items=items, arrow=ic("arrow"))
 
 
-LANG_KO = ('<div class="lang" role="group" aria-label="언어 선택"><a href="index.html" aria-current="true">KO</a>'
-           '<a href="en.html" lang="en" hreflang="en">EN</a></div>')
+def lang_ko():
+    """한국어 페이지의 KO·EN 전환. EN은 지금 페이지의 영문 짝(alt_pairs, hreflang과 같은 표)으로 가고, 짝이 없으면 영문 홈.
+    KO는 지금 페이지라 본문으로만 옮긴다(게시글 화면에서 ?id= 를 잃지 않도록 같은 페이지 주소를 쓰지 않는다)."""
+    t, name = CURRENT.get("theme"), CURRENT["name"] or "index.html"
+    en = alt_pairs(t).get(name, "en.html") if t else "en.html"
+    return ('<div class="lang" role="group" aria-label="언어 선택"><a href="#main" aria-current="true">KO</a>'
+            '<a href="%s" lang="en" hreflang="en">EN</a></div>' % en)
 LANG_EN = ('<div class="lang" role="group" aria-label="Language"><a href="index.html" lang="ko" hreflang="ko">KO</a>'
            '<a href="en.html" aria-current="true">EN</a></div>')
 
@@ -267,7 +302,7 @@ def header(t, active, section=None):
     </div>
   </div>
 </header>
-""".format(cls=t["header"], logo=logo(), items=items, lang=LANG_KO, tel=TEL, phone_ic=ic("phone"), phone=PHONE,
+""".format(cls=t["header"], logo=logo(), items=items, lang=lang_ko(), tel=TEL, phone_ic=ic("phone"), phone=PHONE,
            book=book, menu=ic("menu"))
 
 
@@ -293,13 +328,13 @@ def mnav(active, section=None):
     <a class="btn btn--primary btn--lg" href="{tel}">{phone_ic}{phone}</a>
   </div>
 </div>
-""".format(close=ic("close"), links=links, lang=LANG_KO, extra=extra, kakao=KAKAO, chat=ic("chat"), tel=TEL,
+""".format(close=ic("close"), links=links, lang=lang_ko(), extra=extra, kakao=KAKAO, chat=ic("chat"), tel=TEL,
            phone_ic=ic("phone"), phone=PHONE)
 
 
 # 변호사님 글쓰기 화면으로 가는 길: 푸터 맨 아래 링크. 로그인해 두면 assets/editbar.js 가 글쓰기 버튼을 띄운다.
 ADMIN_LINK = '<a class="footer-admin" href="../write.html" data-admin-link>변호사 로그인</a>'
-ADMIN_LINK_EN = '<a class="footer-admin" href="../write.html" data-admin-link lang="ko">변호사 로그인</a>'
+ADMIN_LINK_EN = '<a class="footer-admin" href="../write.html" data-admin-link>Attorney login</a>'
 
 
 def footer_legal(page_note, en=False):
@@ -313,8 +348,7 @@ def footer_legal(page_note, en=False):
         <nav aria-label="Policies"><a href="en-privacy.html">Privacy Policy</a><a href="en-disclaimer.html">Disclaimer</a><a href="en-accessibility.html">Accessibility</a>{admin}</nav>
       </div>
       <p class="footer-legal__disc">This website provides general information and is not legal advice. Contacting the firm through this website does not create an attorney-client relationship.</p>
-      <p class="mock-note" lang="ko">{pen}<span>{note}</span></p>
-    </div>""".format(admin=ADMIN_LINK_EN, pen=ic("pen"), note=page_note)
+    </div>""".format(admin=ADMIN_LINK_EN)
     return """<div class="footer-legal">
       <div class="footer-legal__row">
         <p>© <span data-year>2026</span> Law Offices of Vincent Kim · <span>책임 변호사 Vincent Kim</span></p>
@@ -326,8 +360,7 @@ def footer_legal(page_note, en=False):
         </nav>
       </div>
       <p class="footer-legal__disc">본 웹사이트의 정보는 일반적인 법률 정보이며 법률 자문이 아닙니다. 웹사이트 이용이나 문의만으로 변호사-의뢰인 관계가 성립하지 않습니다.</p>
-      <p class="mock-note">{pen}<span>{note}</span></p>
-    </div>""".format(admin=ADMIN_LINK, pen=ic("pen"), note=page_note)
+    </div>""".format(admin=ADMIN_LINK)
 
 
 def footer(t, page_note):
@@ -401,8 +434,8 @@ def floating(t, form_href="contact.html#form"):
 
 
 LIVE_SCRIPTS = """<script src="../assets/mockup.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js" integrity="sha384-+VfUPEb0PdtChMwmBcBmykRMDd+v6D/oFmB3rZM/puCMDYcIvF968OimRh4KQY9a" crossorigin="anonymous"></script>
+<script src="../assets/vendor/supabase-2.45.4.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug"></script>
+<script src="../assets/vendor/purify-3.1.6.min.js" integrity="sha384-+VfUPEb0PdtChMwmBcBmykRMDd+v6D/oFmB3rZM/puCMDYcIvF968OimRh4KQY9a"></script>
 <script src="../assets/config.js"></script>
 <script src="../assets/covers.js"></script>
 <script src="../assets/live.js"></script>
@@ -411,10 +444,9 @@ LIVE_SCRIPTS = """<script src="../assets/mockup.js"></script>
 
 
 def end(t, page_label):
-    return """<a class="mock-tag" href="../index.html">{back}{label} · {page}</a>
-{scripts}</body>
+    return """{scripts}</body>
 </html>
-""".format(back=ic("arrow-left"), label=t["label"], page=page_label, scripts=LIVE_SCRIPTS)
+""".format(scripts=LIVE_SCRIPTS)
 
 
 def page_hero(crumbs, eyebrow, title, lead, actions="", side="", meta="", hid="ph-title"):
@@ -458,7 +490,8 @@ def mini_head(eyebrow, title, hid, right=""):
 
 
 def memo(text):
-    return '<p class="mock-memo">%s<span><b>시안 메모</b> %s</span></p>' % (ic("pen"), text)
+    # 시안 메모는 운영 사이트에 내보내지 않는다(2026-11-28). 호출부는 그대로 두고 빈 문자열을 돌려준다.
+    return ""
 
 
 def memo_ko(text):
@@ -504,7 +537,7 @@ def ph_card(title, items, extra=""):
 def col_card(t, p, data=False):
     art, icon, kicker = COLUMN_ART[p["type"]]
     href, attrs = post_link(p)
-    flag = '<span class="demo-flag">상세 화면 예시</span>' if p["src"] == "post" else ""
+    flag = ""
     attrs += (' data-item data-cat="%s" data-area="%s" data-text="%s"' % (p["type"], " ".join(p["hubs"]), search_text(p))
               if data else "")
     chip = '<span class="chip">%s</span>' % TYPE_LABEL[p["type"]]
@@ -829,7 +862,7 @@ def page_practice(t):
   </div>
 </section>
 """.format(head=sec_head("How it works", "업무분야 페이지는<br>이렇게 채워집니다", "how-title", "고정 페이지로 구조를 잡고, 변호사님이 쓰시는 글로 깊이를 더합니다. 1년이면 분야마다 관련 글이 수십 편 쌓입니다."),
-           memo='<p class="mock-memo">%s<span><b>시안 메모</b> 지금 각 분야 페이지의 관련 글은 블로그 실제 글(2026년 3~11월)을 분야별로 나눠 넣은 것입니다. <a href="../write.html">글쓰기 화면 시안 보기</a></span></p>' % ic("pen"))
+           memo="")
 
     chips = "".join('<a href="%s">%s</a>' % (hub_url(k, a), lab) for lab, k, a in VISA_CHIPS)
     finder = """<section class="section" aria-labelledby="finder-title">
@@ -1065,16 +1098,16 @@ def page_column(t):
     else:
         icon = ic(icon)
     feature = """<article class="col-feature" data-live-feature>
-      <a class="col-feature__art {art}" href="post.html" tabindex="-1" aria-hidden="true">{icon}<span class="col-card__kicker">{kicker}</span></a>
+      <a class="col-feature__art {art}" href="post.html?id={pid}" tabindex="-1" aria-hidden="true">{icon}<span class="col-card__kicker">{kicker}</span></a>
       <div>
         <p class="eyebrow">추천 칼럼</p>
         <div class="post-tags"><span class="chip">{label}</span><span class="chip chip--line">이민비자·영주권</span></div>
-        <h2><a href="post.html">{title}</a></h2>
+        <h2><a href="post.html?id={pid}">{title}</a></h2>
         <p data-live-feature-sum>{sum}</p>
         <p class="col-feature__meta"><img src="../assets/attorney-face.jpg" alt="" width="36" height="36" loading="lazy"><span>김형걸 변호사 · {date} · 읽는 시간 4분</span></p>
-        <a class="btn btn--dark" href="post.html">글 읽기 {arrow}</a>
+        <a class="btn btn--dark" href="post.html?id={pid}">글 읽기 {arrow}</a>
       </div>
-    </article>""".format(art=art, icon=icon, kicker=kicker, label=TYPE_LABEL[feat["type"]], title=E(feat["title"]),
+    </article>""".format(pid=SITE_POST_ID, art=art, icon=icon, kicker=kicker, label=TYPE_LABEL[feat["type"]], title=E(feat["title"]),
                          sum=E(feat["sum"]), date=feat["date"], arrow=ic("arrow"))
     cards = "".join(col_card(t, p, data=True) for p in items)
     board = """<section class="section board-sec" aria-label="전문가 칼럼 목록">
@@ -1099,6 +1132,38 @@ def page_column(t):
 # ---------------------------------------------------------------------------
 # 상담 안내
 # ---------------------------------------------------------------------------
+# 상담 신청서 공통 동의·전송 조각 (2026-11-28). 보내기는 mockup.js sendInquiry → Supabase submit_inquiry.
+# 필수 동의(수집·이용)와 선택 동의(문자·카카오톡 안내)를 나눈다(TCPA: 문자 수신은 따로 고르게).
+# 국외 이전 동의는 한국에서 신청할 때만 보이고 필수가 된다(한국 개인정보 보호법 제28조의8). 서버도 같은 규칙으로 확인한다.
+# website 칸은 사람에게 보이지 않는 스팸 함정이다. 채워져 오면 서버가 저장하지 않는다.
+def form_consent(lang="ko", privacy="privacy.html", short=False):
+    if lang == "en":
+        req = ('<label class="check full"><input type="checkbox" name="agree1" required><span>(Required) I agree to the collection and use of my name, '
+               'contact details and message under the <a href="%s">Privacy Policy</a> so the office can contact me about a consultation and check for '
+               'conflicts of interest. You may decline, but then please request a consultation by phone instead.</span></label>' % privacy)
+        if short:
+            req = req.replace("You may decline", "I also understand that contacting the firm does not create an attorney-client relationship. You may decline")
+        oversea = ('<label class="check full" data-show-if="korea" hidden><input type="checkbox" name="agree_overseas" data-req-if-shown><span>(Required when applying from Korea) '
+                   'I agree that my information will be transferred to and stored on servers in the United States (Supabase Inc., Vercel Inc.) and used by the '
+                   'Los Angeles office to contact me. Items: everything in this form. When: on submission. Retention: as stated in the Privacy Policy. '
+                   'If you decline, please contact us by phone or email instead.</span></label>')
+        sms = '<label class="check full"><input type="checkbox" name="agree_sms"><span>(Optional) Send me scheduling updates by text message or KakaoTalk.</span></label>'
+        status = '<p class="form-status full" data-form-status role="status" aria-live="polite" hidden></p>'
+        hp = '<div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>'
+    else:
+        req = ('<label class="check full"><input type="checkbox" name="agree1" required><span>(필수) <a href="%s">개인정보처리방침</a>에 따라 상담 연락과 '
+               '이해충돌 확인을 위해 이름·연락처·상담 내용을 수집·이용하는 데 동의합니다. 동의하지 않으실 수 있으며, 그 경우 전화로 상담을 신청해 주세요.</span></label>' % privacy)
+        if short:
+            req = req.replace("동의합니다. 동의하지", "동의하고, 문의만으로 변호사-의뢰인 관계가 성립하지 않는다는 점을 확인했습니다. 동의하지")
+        oversea = ('<label class="check full" data-show-if="korea" hidden><input type="checkbox" name="agree_overseas" data-req-if-shown><span>(필수, 한국에서 신청하시는 경우) '
+                   '개인정보 국외 이전에 동의합니다. 이전받는 곳: 미국에 있는 서버(Supabase Inc., Vercel Inc.)와 로스앤젤레스 사무소 · 항목: 이 신청서에 적은 내용 전부 · '
+                   '시기: 신청서를 보낼 때 · 보유 기간: 개인정보처리방침에 따름. 동의하지 않으시면 온라인 신청 대신 전화·이메일로 문의해 주세요.</span></label>')
+        sms = '<label class="check full"><input type="checkbox" name="agree_sms"><span>(선택) 상담 일정 안내를 문자나 카카오톡으로 받겠습니다.</span></label>'
+        status = '<p class="form-status full" data-form-status role="status" aria-live="polite" hidden></p>'
+        hp = '<div class="hp" aria-hidden="true"><label>웹사이트<input name="website" tabindex="-1" autocomplete="off"></label></div>'
+    return req + "\n    " + oversea + "\n    " + sms + "\n    " + hp + "\n    " + status
+
+
 def consult_form(t):
     areas = "".join('<option value="%s">%s</option>' % (k, HUBS[k]["name"]) for k in HUB_ORDER)
     return """<form data-mock-form data-prefill novalidate>
@@ -1106,7 +1171,7 @@ def consult_form(t):
     <div class="field"><label for="c-name">이름 <span class="req">*</span></label><input id="c-name" name="name" autocomplete="name" required></div>
     <div class="field"><label for="c-phone">전화번호 <span class="req">*</span></label>
       <div class="phone-row"><label class="sr-only" for="c-cc">국가 번호</label><select id="c-cc" name="cc"><option value="+1">미국 +1</option><option value="+82">한국 +82</option></select><input id="c-phone" name="phone" type="tel" autocomplete="tel-national" placeholder="(213) 000-0000" required></div></div>
-    <div class="field"><label for="c-email">이메일 <span class="req">*</span></label><input id="c-email" name="email" type="email" autocomplete="email" required><span class="hint">접수 확인 메일을 보내 드립니다.</span></div>
+    <div class="field"><label for="c-email">이메일 <span class="req">*</span></label><input id="c-email" name="email" type="email" autocomplete="email" required><span class="hint">이메일로 답변을 받으실 때 씁니다.</span></div>
     <fieldset class="field"><legend>선호 연락 방법 <span class="req">*</span></legend>
       <div class="seg"><label><input type="radio" name="contact" value="phone" required><span>전화</span></label><label><input type="radio" name="contact" value="kakao" required><span>카카오톡</span></label><label><input type="radio" name="contact" value="email" required><span>이메일</span></label></div></fieldset>
     <div class="field full" data-show-if="contact=kakao" hidden><label for="c-kakao">카카오톡 ID <span class="req">*</span></label><input id="c-kakao" name="kakao" autocomplete="off" placeholder="카카오톡으로 연락드릴 ID" data-req-if-shown></div>
@@ -1118,14 +1183,13 @@ def consult_form(t):
     <div class="field full"><label for="c-msg">상담 내용 <span class="req">*</span></label><textarea id="c-msg" name="message" maxlength="1000" placeholder="현재 상황을 간단히 적어 주세요." required data-maxcount></textarea>
       <span class="hint hint--row"><span>여권번호·A-Number·SSN 같은 민감한 정보는 적지 마세요.</span><span class="counter" data-counter-for="c-msg">0 / 1,000</span></span></div>
     <div class="field full"><label for="c-from">알게 된 경로</label><select id="c-from" name="from"><option value="">선택해 주세요</option><option>네이버 카페</option><option>네이버 블로그</option><option>구글 검색</option><option>지인 소개</option><option>SNS·유튜브</option><option>업소록</option><option>기타</option></select></div>
-    <label class="check full"><input type="checkbox" name="agree1" required><span>(필수) <a href="privacy.html">개인정보처리방침</a>에 따라 상담 연락과 이해충돌 확인을 위해 이름·연락처·이메일·상담 내용을 수집·이용하는 데 동의하고, 남긴 번호·이메일·카카오톡으로 전화·문자·카카오톡 연락을 받는 데 동의합니다.</span></label>
+    {consent}
     <label class="check full"><input type="checkbox" name="agree2" required><span>(필수) 문의만으로 변호사-의뢰인 관계가 성립하지 않으며, 상담 일정이 잡히기 전에는 기밀 정보나 상대방(배우자·고용주 등)의 이름을 적지 않겠습니다.</span></label>
     <span class="hint full agree-note">보유 기간: 상담 신청 내용은 12개월 뒤 삭제합니다. 이해충돌 확인에 필요한 최소 정보(이름·연락처·상담 분야·문의 날짜)는 변호사 윤리 규정에 따라 더 오래 보관할 수 있습니다. {tbd}</span>
-    <p class="turnstile full">{shield}<span>스팸 방지: 실제 사이트에는 눈에 보이지 않는 자동 확인(Cloudflare Turnstile)이 적용됩니다.</span></p>
     <button class="btn btn--primary btn--lg btn--block full" type="submit">상담 신청 보내기 {arrow}</button>
-    <p class="form-note full">시안 화면이라 실제로 전송되지는 않습니다.</p>
+    <p class="form-note full">보내 주신 내용은 변호사 사무실만 봅니다. 급한 일은 전화가 가장 빠릅니다.</p>
   </div>
-</form>""".format(areas=areas, shield=ic("shield"), arrow=ic("arrow"), tbd=tbd())
+</form>""".format(areas=areas, arrow=ic("arrow"), tbd=tbd(), consent=form_consent())
 
 
 def contact_list():
@@ -1176,11 +1240,11 @@ def page_contact(t):
     prep_docs = ["여권과 현재 비자·I-94 기록", "영주권 카드(영주권자)", "이민국에서 받은 통지서(I-797, RFE, 거절 통지 등)",
                  "이민법원 서류(해당 시)", "궁금한 점을 적은 메모"]
     faq = [
-        ("상담료가 있나요?", "상담 방식과 사안에 따라 다릅니다. 상담료와 수임 시 차감 여부는 상담 신청 후 안내해 드립니다. <em>(시안: 사무실 정책 확인 후 반영)</em>"),
+        ("상담료가 있나요?", "상담 방식과 사안에 따라 다릅니다. 상담료와 수임 시 차감 여부는 상담 신청 후 안내해 드립니다."),
         ("한국에 있어도 상담할 수 있나요?", "네. 전화·화상·카카오톡으로 상담할 수 있습니다. 시차를 고려해 일정을 잡아 드립니다."),
         ("한국어로 상담하나요?", "네. 김형걸 변호사가 한국어와 영어로 직접 상담합니다."),
         ("상담 전에 무엇을 준비하면 좋을까요?", "여권, 현재 신분 서류, 이민국에서 받은 통지서가 있다면 준비해 주세요. 정확한 목록은 상담 예약 때 안내해 드립니다."),
-        ("신청하면 언제 연락이 오나요?", "영업일 기준 1일 안에 연락드리는 것을 목표로 합니다. 급한 일은 전화가 가장 빠릅니다. <em>(시안: 응답 시간 확인 후 반영)</em>"),
+        ("신청하면 언제 연락이 오나요?", "영업일 기준 1일 안에 연락드리는 것을 목표로 합니다. 급한 일은 전화가 가장 빠릅니다."),
         ("문의만 해도 변호사-의뢰인 관계가 생기나요?", "아닙니다. 웹사이트 문의나 상담 신청만으로는 변호사-의뢰인 관계가 성립하지 않습니다. 수임 계약을 맺은 뒤 관계가 시작됩니다."),
     ]
     faq_html = "".join("<details%s><summary>%s</summary><p>%s</p></details>" % (" open" if i == 0 else "", q, a)
@@ -1231,7 +1295,7 @@ def page_contact(t):
       <aside class="cform__aside" aria-label="바로 연락하기">
         <h3>바로 연락하기</h3>
         {contacts}
-        <p class="cform__note">{clock}<span>신청서가 접수되면 변호사님과 직원에게 알림 메일이 가고, 신청하신 분께는 접수 확인 메일이 자동으로 갑니다.</span></p>
+        <p class="cform__note">{clock}<span>보내 주신 신청서는 변호사 사무실에서 확인한 뒤 남기신 연락처로 연락드립니다.</span></p>
       </aside>
     </div>
   </div>
@@ -1241,8 +1305,11 @@ def page_contact(t):
     {visit_head}
     <div class="visit">
       <div class="visit__map">
-        <a class="map-fallback" href="https://maps.google.com/?q={q}" target="_blank" rel="noopener">{pin}Google 지도에서 보기</a>
-        <iframe title="사무실 위치 지도" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q={q}&amp;output=embed"></iframe>
+        <div class="map-fallback">
+          <button class="btn btn--dark btn--sm" type="button" data-map-load data-title="사무실 위치 지도" data-src="https://www.google.com/maps?q={q}&amp;output=embed">{pin}지도 보기</button>
+          <a href="https://maps.google.com/?q={q}" target="_blank" rel="noopener">Google 지도에서 열기<span class="sr-only"> (새 창)</span></a>
+          <small>‘지도 보기’를 누르면 Google에서 지도를 불러옵니다.</small>
+        </div>
       </div>
       <div>
         <dl class="info-list">
@@ -1387,9 +1454,9 @@ def page_post(t):
 
           <div class="share" aria-label="공유하기">
             <span class="share__label">공유</span>
-            <button class="share__btn share__btn--kakao" type="button" aria-label="카카오톡으로 공유" data-toast="시안: 카카오톡 공유 창이 열립니다.">{chat}</button>
-            <button class="share__btn" type="button" aria-label="페이스북으로 공유" data-toast="시안: 페이스북 공유 창이 열립니다.">{fb}</button>
-            <button class="share__btn" type="button" aria-label="스레드로 공유" data-toast="시안: 스레드 공유 창이 열립니다.">{th}</button>
+            <button class="share__btn share__btn--kakao" type="button" aria-label="카카오톡으로 공유" data-share="kakao">{chat}</button>
+            <button class="share__btn" type="button" aria-label="페이스북으로 공유 (새 창)" data-share="facebook">{fb}</button>
+            <button class="share__btn" type="button" aria-label="스레드로 공유 (새 창)" data-share="threads">{th}</button>
             <button class="share__btn" type="button" aria-label="링크 복사" data-copy-link>{link}</button>
           </div>
 
@@ -1432,10 +1499,6 @@ def page_post(t):
               <p>궁금한 점이 있다면 빨리 확인하는 것이 좋습니다.</p>
               <a class="btn {aside_btn} btn--sm" href="contact.html?area=green#form" data-post-area-link>{cta}</a>
               <a class="btn btn--kakao btn--sm" href="#" {kakao}>카톡 상담</a>
-            </div>
-            <div class="aside-card aside-card--memo" style="border-style:dashed">
-              <h3>시안 메모</h3>
-              <p style="margin:0">작성 후 12개월이 지나면 글 맨 위에 “최신 정보를 확인하세요” 안내가 자동으로 붙습니다. 글을 쓸 때 ‘이민비자·영주권’을 체크했기 때문에 <a href="practice-green-card.html#related">업무분야 페이지</a>에도 이 글이 자동으로 실립니다.</p>
             </div>
           </nav>
         </aside>
@@ -1546,7 +1609,7 @@ def page_en(t):
     ]
     pr = "".join('<article class="principle"><span class="principle__no">0%d</span><h3>%s</h3><p>%s</p></article>' % (i + 1, a, b)
                  for i, (a, b) in enumerate(personas))
-    form = """<form data-mock-form novalidate data-msg-bad="Please check the required fields." data-msg-ok="This is a design mockup, so nothing was sent. The live site sends a confirmation email.">
+    form = """<form data-mock-form novalidate data-msg-bad="Please check the required fields." data-msg-ok="Thank you. We received your request and will contact you soon.">
   <div class="form-grid">
     <div class="field"><label for="e-name">Name <span class="req">*</span></label><input id="e-name" name="name" autocomplete="name" required></div>
     <div class="field"><label for="e-phone">Phone <span class="req">*</span></label><input id="e-phone" name="phone" type="tel" autocomplete="tel" required></div>
@@ -1556,13 +1619,12 @@ def page_en(t):
     <div class="field"><label for="e-where">Where are you now? <span class="req">*</span></label><select id="e-where" name="country" required><option value="">Select</option><option>United States</option><option>Korea</option><option>Other</option></select></div>
     <div class="field"><label for="e-area">Matter <span class="req">*</span></label><select id="e-area" name="area" required><option value="">Select</option><option value="green">Green card / immigrant visa</option><option value="nonimm">Nonimmigrant visa</option><option value="citizen">Citizenship</option><option value="defense">Removal defense &amp; waivers</option><option value="etc">Not sure</option></select></div>
     <div class="field full"><label for="e-msg">How can we help? <span class="req">*</span></label><textarea id="e-msg" name="message" maxlength="1000" required></textarea><span class="hint">Please do not include passport numbers, A-Numbers, Social Security numbers or other sensitive information.</span></div>
-    <label class="check full"><input type="checkbox" name="agree1" required><span>(Required) I agree to the collection and use of my information under the <a href="en-privacy.html">Privacy Policy</a> to contact me about a consultation and to check for conflicts of interest, and I agree to be contacted by phone call, text message, or KakaoTalk at the contact details I provided.</span></label>
+    {consent}
     <label class="check full"><input type="checkbox" name="agree2" required><span>(Required) I understand that contacting the firm does not create an attorney-client relationship, and I will not send confidential information before a consultation is scheduled.</span></label>
     <span class="hint full agree-note">We delete consultation requests after 12 months. Basic details needed for conflict checks (name, contact, practice area, date) may be kept longer as professional rules require. {tbd}</span>
     <button class="btn btn--primary btn--lg btn--block full" type="submit">Send request {arrow}</button>
-    <p class="form-note full">Design mockup: the form does not send anything.</p>
   </div>
-</form>""".format(arrow=ic("arrow"), tbd=tbd("to confirm"))
+</form>""".format(arrow=ic("arrow"), tbd=tbd("to confirm"), consent=form_consent("en", "en-privacy.html"))
     main = """<section class="section" id="practice" aria-labelledby="pa-title">
   <div class="container">
     <div class="sec-head"><div><p class="eyebrow">Practice areas</p><h2 class="sec-head__title" id="pa-title">How we can help</h2></div><p class="sec-head__desc">Four areas of U.S. immigration law, handled personally by Attorney Vincent Kim.</p></div>
@@ -1755,7 +1817,7 @@ def header_b(t, active, section=None):
     </div>
   </div>
 </header>
-""".format(cls=t["header"], logo=logo(), items=items, lang=LANG_KO, tel=TEL, phone=PHONE, menu=ic("menu"))
+""".format(cls=t["header"], logo=logo(), items=items, lang=lang_ko(), tel=TEL, phone=PHONE, menu=ic("menu"))
 
 
 def footer_b(page_note):
@@ -1894,7 +1956,7 @@ def pillars_b(items=B_PILLARS):
 
 def vthumb(text, series, toast, size=""):
     """jkpark 영상 칼럼 썸네일처럼 변호사 얼굴 + 큰 제목 글자. 실제 영상이 생기면 유튜브 썸네일로 바뀐다."""
-    return ('<button class="vthumb%s" type="button" data-toast="%s"><span class="vthumb__tag">예시</span>'
+    return ('<button class="vthumb%s" type="button" data-toast="%s">'
             '<span class="vthumb__face" aria-hidden="true"><img src="../assets/attorney-face.jpg" alt="" width="320" height="320" loading="lazy"></span>'
             '<span class="vthumb__text" aria-hidden="true">%s</span><span class="vthumb__series" aria-hidden="true">%s</span>'
             '<span class="vthumb__play" aria-hidden="true">%s</span><span class="sr-only">영상 재생</span></button>'
@@ -2074,22 +2136,22 @@ def page_home_b(t):
           <li>{mail}<span><small>이메일</small><a href="mailto:{email}">{email}</a></span></li>
         </ul>
       </div>
-      <form class="reach__form" data-mock-form novalidate data-msg-ok="시안이라 실제로 전송되지는 않습니다. 실제 사이트에서는 변호사님께 바로 알림이 가고, 남기신 전화번호로 연락드립니다.">
+      <form class="reach__form" data-mock-form novalidate data-msg-ok="상담 신청을 받았습니다. 확인한 뒤 남기신 전화번호로 연락드리겠습니다.">
         <div class="form-grid form-grid--3">
           <div class="field"><label for="r-name">이름 <span class="req">*</span></label><input id="r-name" name="name" autocomplete="name" required></div>
           <div class="field"><label for="r-phone">전화번호 <span class="req">*</span></label><input id="r-phone" name="phone" type="tel" autocomplete="tel" placeholder="(213) 000-0000" required></div>
           <div class="field"><label for="r-area">상담 분야</label><select id="r-area" name="area"><option value="etc">잘 모르겠어요</option>{areas}</select></div>
           <div class="field full"><label for="r-msg">상담 내용 <span class="req">*</span></label><textarea id="r-msg" name="message" maxlength="1000" required placeholder="현재 상황을 간단히 적어 주세요. 여권번호·A-&#8288;Number·SSN 같은 민감한 정보는 적지 마세요."></textarea></div>
-          <label class="check full"><input type="checkbox" name="agree" required><span>(필수) <a href="privacy.html">개인정보처리방침</a>에 따라 상담 연락과 이해충돌 확인을 위해 이름·연락처·이메일·상담 내용을 수집·이용하는 데 동의하고, 남긴 번호·이메일·카카오톡으로 전화·문자·카카오톡 연락을 받는 데 동의합니다. 문의만으로 변호사-의뢰인 관계가 성립하지 않는다는 점도 확인했습니다.</span></label>
+          {consent}
           <span class="hint full agree-note">보유 기간: 상담 신청 내용은 12개월 뒤 삭제합니다. 이해충돌 확인에 필요한 최소 정보(이름·연락처·상담 분야·문의 날짜)는 변호사 윤리 규정에 따라 더 오래 보관할 수 있습니다. {tbd}</span>
           <button class="btn btn--primary btn--lg btn--block full" type="submit">상담 신청 보내기 {arrow}</button>
-          <p class="form-note full">이메일·희망 일시까지 남기시려면 <a href="contact.html#form">자세한 상담 신청서</a>를 이용하세요. 시안 화면이라 실제로 전송되지는 않습니다.</p>
+          <p class="form-note full">이메일·희망 일시까지 남기시려면 <a href="contact.html#form">자세한 상담 신청서</a>를 이용하세요.</p>
         </div>
       </form>
     </div>
   </div>
 </section>
-""".format(tbd=tbd(), head=bhead("Contact", "혼자 <em>고민하지</em><br>마세요", "reach-title", light=True), pin=ic("pin"), q=MAP_Q, a1=ADDR1,
+""".format(consent=form_consent(short=True), tbd=tbd(), head=bhead("Contact", "혼자 <em>고민하지</em><br>마세요", "reach-title", light=True), pin=ic("pin"), q=MAP_Q, a1=ADDR1,
            a2=ADDR2, phone_ic=ic("phone"), tel=TEL, phone=PHONE, chat=ic("chat"), kakao=KAKAO, mail=ic("mail"), email=EMAIL,
            areas=areas, arrow=ic("arrow"))
 
@@ -2181,8 +2243,13 @@ def header_en_b(active="home", ko_href="index.html", en_href="en.html"):
             items += '<li class="has-drop has-drop--mega"><a href="%s">%s</a>%s</li>' % (h, l, drop)
         else:
             items += '<li><a href="%s"%s>%s</a></li>' % (h, cur, l)
-    m_links = "".join('<a class="mnav__link" href="%s"%s>%s %s</a>' % (h, ' aria-current="page"' if k == active else "", l, ic("arrow"))
-                      for h, l, k in EN_NAV_B)
+    # 휴대폰 메뉴: 한국어 B처럼 Practice Areas 아래에 4개 분야를 펼치고, 아래쪽에 상담 신청서 버튼을 둔다
+    m_links = ""
+    for h, l, k in EN_NAV_B:
+        m_links += '<a class="mnav__link" href="%s"%s>%s %s</a>' % (h, ' aria-current="page"' if k == active else "", l, ic("arrow"))
+        if k == "practice":
+            m_links += '<div class="mnav__sub">%s</div>' % "".join(
+                '<a href="en-%s">%s</a>' % (HUBS[x]["slug"], HUBS[x]["en"].replace("&", "&amp;")) for x in HUB_ORDER)
     return """<header class="site-header site-header--b site-header--en" data-header>
   <div class="container">
     {logo}
@@ -2200,11 +2267,12 @@ def header_en_b(active="home", ko_href="index.html", en_href="en.html"):
   {m_links}
   {lang}
   <div class="mnav__cta">
+    <div class="mnav__more"><a class="btn btn--ghost" href="{cta}">{pen}Request form</a></div>
     <a class="btn btn--kakao btn--lg" href="#" {kakao}>{chat}KakaoTalk</a>
     <a class="btn btn--primary btn--lg" href="{tel}">{phone_ic}{phone}</a>
   </div>
 </div>
-""".format(logo=EN_LOGO,
+""".format(logo=EN_LOGO, pen=ic("pen"),
            items=items, lang=lang_en(ko_href, en_href), cta=cta, tel=TEL, phone=PHONE, menu=ic("menu"), close=ic("close"), m_links=m_links,
            kakao=KAKAO_EN, chat=ic("chat"), phone_ic=ic("phone"))
 
@@ -2219,11 +2287,11 @@ def footer_en_b(note="디자인 시안 · 영문 홈 예시입니다. 한국어 
       </div>
       <div>
         <p class="footer-title">Contact</p>
-        <ul class="footer-contact">
+        <ul class="footer-contact footer-contact--b">
           <li>{phone_ic}<a href="{tel}">{phone}</a></li>
-          <li>{chat}<span>KakaoTalk ID hkimlaw16</span></li>
+          <li>{chat}<a href="#" {kakao}>KakaoTalk ID hkimlaw16</a></li>
           <li>{mail}<a href="mailto:{email}">{email}</a></li>
-          <li>{pin}<span>{a1}<br>{a2}</span></li>
+          <li>{pin}<a href="https://maps.google.com/?q={q}" target="_blank" rel="noopener">{a1}<br>{a2}<span class="sr-only"> (Google Maps, opens in a new window)</span></a></li>
         </ul>
       </div>
       <div>
@@ -2261,7 +2329,7 @@ def footer_en_b(note="디자인 시안 · 영문 홈 예시입니다. 한국어 
 </nav>
 """.format(logo=EN_LOGO,
            phone_ic=ic("phone"), tel=TEL, phone=PHONE, chat=ic("chat"), mail=ic("mail"), email=EMAIL, pin=ic("pin"),
-           a1=ADDR1, a2=ADDR2, kbs=KBS_POST, vb=VB_URL, kakao=KAKAO_EN, pen=ic("pen"), up=ic("up"),
+           a1=ADDR1, a2=ADDR2, q=MAP_Q, kbs=KBS_POST, vb=VB_URL, kakao=KAKAO_EN, pen=ic("pen"), up=ic("up"),
            form=form_href, legal=footer_legal(note, en=True))
 
 
@@ -2297,7 +2365,7 @@ def page_en_b(t):
       <h1 class="bhero__title" id="hero-title" data-reveal data-delay="1">Immigration law,<br>handled <em>personally</em>,<br>start to finish</h1>
       <p class="bhero__firm" data-reveal data-delay="2"><strong>Attorney Vincent Kim</strong><span>Law Offices of Vincent Kim</span></p>
       <p class="bhero__lead" data-reveal data-delay="2">Green cards, visas, citizenship and removal defense. From the first consultation to the final decision, Attorney Kim listens, explains and follows through himself, in English or Korean.</p>
-      <div class="bhero__cta" data-reveal data-delay="3">
+      <div class="bhero__cta" data-reveal data-delay="3" data-hero-cta>
         <a class="btn btn--primary btn--lg" href="#reach">Request a consultation {arrow}</a>
         <a class="btn btn--ghost btn--lg" href="#practice">{compass}Find your path</a>
       </div>
@@ -2437,22 +2505,22 @@ def page_en_b(t):
           <li>{mail}<span><small>Email</small><a href="mailto:{email}">{email}</a></span></li>
         </ul>
       </div>
-      <form class="reach__form" data-mock-form novalidate data-msg-bad="Please check the required fields." data-msg-ok="This is a design mockup, so nothing was sent. On the live site the attorney is notified right away and will call you back at the number you left.">
+      <form class="reach__form" data-mock-form novalidate data-msg-bad="Please check the required fields." data-msg-ok="Thank you. We received your request and will call you back at the number you left.">
         <div class="form-grid form-grid--3">
           <div class="field"><label for="r-name">Name <span class="req">*</span></label><input id="r-name" name="name" autocomplete="name" required></div>
           <div class="field"><label for="r-phone">Phone <span class="req">*</span></label><input id="r-phone" name="phone" type="tel" autocomplete="tel" placeholder="(213) 000-0000" required></div>
           <div class="field"><label for="r-area">Matter</label><select id="r-area" name="area"><option value="etc">Not sure</option>{areas}</select></div>
           <div class="field full"><label for="r-msg">How can we help? <span class="req">*</span></label><textarea id="r-msg" name="message" maxlength="1000" required placeholder="Briefly describe your situation. Please do not include passport numbers, A-Numbers, Social Security numbers or other sensitive information."></textarea></div>
-          <label class="check full"><input type="checkbox" name="agree" required><span>(Required) I agree to the collection and use of my information under the <a href="en-privacy.html">Privacy Policy</a> to contact me about a consultation and to check for conflicts of interest, and I agree to be contacted by phone call, text message, or KakaoTalk at the contact details I provided. I also understand that contacting the firm does not create an attorney-client relationship.</span></label>
+          {consent}
           <span class="hint full agree-note">We delete consultation requests after 12 months. Basic details needed for conflict checks (name, contact, practice area, date) may be kept longer as professional rules require. {tbd}</span>
           <button class="btn btn--primary btn--lg btn--block full" type="submit">Send request {arrow}</button>
-          <p class="form-note full">Four fields are all we need to get back to you. Design mockup: the form does not send anything.</p>
+          <p class="form-note full">Four fields are all we need to get back to you.</p>
         </div>
       </form>
     </div>
   </div>
 </section>
-""".format(tbd=tbd("to confirm"), head=bhead("Contact", "Questions?<br>Just <em>ask</em>", "reach-title", light=True), pin=ic("pin"), a1=ADDR1,
+""".format(consent=form_consent("en", "en-privacy.html", short=True), tbd=tbd("to confirm"), head=bhead("Contact", "Questions?<br>Just <em>ask</em>", "reach-title", light=True), pin=ic("pin"), a1=ADDR1,
            a2=ADDR2, phone_ic=ic("phone"), tel=TEL, phone=PHONE, chat=ic("chat"), kakao=KAKAO_EN, mail=ic("mail"), email=EMAIL,
            areas=areas, arrow=ic("arrow"))
 
@@ -2602,17 +2670,21 @@ def policy_sections(kind, en):
         return [
             ("시행일", "<p>이 방침은 20__년 __월 __일부터 적용됩니다. %s</p>" % t),
             ("수집하는 정보", "<p><b>상담 신청서에 직접 적어 주시는 정보:</b> 이름, 전화번호, 이메일, 선호 연락 방법과 카카오톡 ID, 현재 계신 곳, 상담 분야, 희망 상담 방식·일시, 상담 내용, 알게 된 경로.</p>"
-                              "<p><b>자동으로 남는 정보:</b> 웹 호스팅 업체의 접속 기록(IP 주소, 브라우저 종류, 방문 시각). 이 사이트는 광고용·분석용 쿠키를 쓰지 않습니다. 방문 통계 도구를 넣으면 이 방침을 먼저 고칩니다. %s</p>" % t),
+                              "<p><b>신청서를 보낼 때 함께 남는 정보:</b> 동의 여부와 동의 문구의 판(날짜), 보낸 시각과 페이지, 스팸 방지를 위한 IP 주소의 암호화 요약값(해시). IP 주소 자체는 저장하지 않습니다.</p>"
+                              "<p><b>자동으로 남는 정보:</b> 웹 호스팅 업체의 접속 기록(IP 주소, 브라우저 종류, 방문 시각). 이 사이트는 광고용·분석용 쿠키를 쓰지 않습니다. 방문 통계 도구를 넣으면 이 방침을 먼저 고칩니다.</p>"
+                              "<p><b>페이지를 열 때 다른 업체로 가는 정보:</b> 글꼴(Google Fonts, jsDelivr)과 게시글(Supabase)을 불러오면서 브라우저가 이 업체들에 IP 주소와 브라우저 정보를 보냅니다. 저희는 이 업체들로부터 방문자 정보를 받지 않습니다.</p>"),
             ("이용 목적", "<ul><li>상담 연락과 일정 조율</li><li>이해충돌 확인(같은 사건의 상대방을 이미 돕고 있지 않은지 확인하는 변호사의 의무)</li><li>문의 기록 관리</li><li>스팸·부정 이용 방지</li></ul>"),
             ("보관 기간", "<p>상담 신청 내용은 받은 날부터 12개월 뒤 삭제합니다. 다만 이해충돌 확인에 필요한 최소 정보(이름, 연락처, 상담 분야, 문의 날짜)는 변호사 윤리 규정에 따라 더 오래 보관할 수 있습니다. 사건을 맡게 되면 의뢰인 파일로 따로 관리합니다. %s</p>" % t),
             ("제3자 제공과 처리 위탁", "<p>개인정보를 팔거나 광고 목적으로 제공하지 않습니다. 사이트 운영을 위해 아래 업체의 서비스를 씁니다.</p>"
-                                     "<ul><li>웹 호스팅: Vercel</li><li>데이터베이스: Supabase</li><li>스팸 방지: Cloudflare Turnstile</li><li>접수 확인 메일 발송: %s</li><li>지도: Google 지도(지도 화면을 열 때)</li><li>영상: YouTube(youtube-nocookie, 재생 버튼을 누를 때)</li><li>카카오톡: 카카오톡으로 직접 연락하실 때</li></ul>"
-                                     "<p>법원 명령 등 법에 따라 요구될 때에는 필요한 범위에서 제공할 수 있습니다.</p>" % t),
-            ("국외 이전 (한국에서 접속하시는 분께)", "<p>보내 주신 정보는 미국에 있는 서버에 저장·처리됩니다. 상담 신청서를 보내시면 이 점에 동의하신 것으로 봅니다. 한국 개인정보 보호법상 추가 고지가 필요한지는 확인 중입니다. %s</p>" % t),
+                                     "<ul><li>웹 호스팅: Vercel Inc.(미국)</li><li>데이터베이스(상담 신청서·게시글 저장): Supabase Inc.(미국 서부 데이터센터)</li><li>글꼴: Google Fonts(Google LLC), jsDelivr</li><li>지도: Google 지도(‘지도 보기’를 누를 때만 불러옵니다)</li><li>영상: YouTube(youtube-nocookie, 재생 버튼을 누를 때만 불러옵니다)</li><li>이메일: 사무소 이메일(Google Gmail)로 연락하실 때</li><li>카카오톡: 카카오톡으로 직접 연락하실 때</li></ul>"
+                                     "<p>법원 명령 등 법에 따라 요구될 때에는 필요한 범위에서 제공할 수 있습니다.</p>"),
+            ("국외 이전 (한국에서 신청하시는 분께)", "<p>보내 주신 정보는 미국에 있는 서버에 저장되고 로스앤젤레스 사무소에서 처리됩니다. 한국에서 신청하시면 신청서에서 국외 이전 동의를 따로 받습니다.</p>"
+                                              "<ul><li>이전받는 곳: Supabase Inc.(데이터베이스), Vercel Inc.(웹 호스팅), Law Offices of Vincent Kim(로스앤젤레스)</li><li>이전 국가: 미국</li><li>이전 항목: 상담 신청서에 적은 내용 전부</li><li>이전 시기와 방법: 신청서를 보낼 때, 암호화된 연결(HTTPS)로</li><li>이용 목적과 보유 기간: 위 ‘이용 목적’과 ‘보관 기간’과 같습니다.</li></ul>"
+                                              "<p>동의하지 않으실 수 있으며, 그 경우 온라인 신청 대신 전화나 이메일로 문의해 주세요.</p>"),
             ("열람·정정·삭제 요청", "<p>내 정보를 보거나 고치거나 지워 달라고 아래 연락처로 요청하실 수 있습니다. 법이나 윤리 규정상 보관해야 하는 정보는 그 이유를 알려 드립니다. 캘리포니아 소비자 개인정보 보호법(CCPA) 적용 여부 %s</p>" % t),
             ("추적 거부(Do Not Track) 신호", "<p>이 사이트는 방문자를 다른 사이트까지 따라가며 추적하지 않으므로, 브라우저의 추적 거부 신호에 따라 동작이 달라지지 않습니다.</p>"),
             ("어린이", "<p>만 13세 미만 어린이의 정보를 일부러 받지 않습니다.</p>"),
-            ("보안", "<p>정보는 암호화된 연결(HTTPS)로 전송되고, 접근 권한이 있는 사람만 볼 수 있습니다. 다만 인터넷 전송은 완전한 보안을 보장할 수 없으니, 상담 일정이 잡히기 전에는 여권번호·A-Number·SSN 같은 민감한 정보를 보내지 마세요.</p>"),
+            ("보안", "<p>정보는 암호화된 연결(HTTPS)로 전송됩니다. 상담 신청서는 데이터베이스 권한으로 막아 사무소의 승인된 계정만 볼 수 있고, 그 계정은 비밀번호와 2단계 인증으로 로그인합니다. 다만 인터넷 전송은 완전한 보안을 보장할 수 없으니, 상담 일정이 잡히기 전에는 여권번호·A-Number·SSN 같은 민감한 정보를 보내지 마세요.</p>"),
             ("방침 변경", "<p>방침을 바꾸면 이 페이지에 게시하고 시행일을 고칩니다.</p>"),
             ("문의", "<p>%s</p>" % office),
         ]
@@ -2620,17 +2692,19 @@ def policy_sections(kind, en):
         return [
             ("Effective date", "<p>This policy is effective as of ____, 20__. %s</p>" % te),
             ("Information we collect", "<p><b>Information you give us in the consultation form:</b> name, phone number, email, preferred contact method and KakaoTalk ID, where you are now, practice area, preferred consultation format and time, a description of your matter, and how you heard about us.</p>"
-                                       "<p><b>Information collected automatically:</b> our web host's server logs (IP address, browser type, time of visit). This site does not use advertising or analytics cookies. If we add a visitor statistics tool, we will update this policy first. %s</p>" % te),
+                                       "<p><b>Recorded with your form:</b> whether you gave each consent and which version of the consent text you saw, the time and page, and a one-way hash of your IP address for spam prevention. We do not store the IP address itself.</p>"
+                                       "<p><b>Information collected automatically:</b> our web host's server logs (IP address, browser type, time of visit). This site does not use advertising or analytics cookies. If we add a visitor statistics tool, we will update this policy first.</p>"
+                                       "<p><b>Sent to other providers when a page loads:</b> to load fonts (Google Fonts, jsDelivr) and articles (Supabase), your browser sends your IP address and browser details to those providers. We do not receive visitor data from them.</p>"),
             ("How we use it", "<ul><li>To contact you and schedule a consultation</li><li>To check for conflicts of interest, as professional rules require</li><li>To keep a record of inquiries</li><li>To prevent spam and abuse</li></ul>"),
             ("How long we keep it", "<p>We delete consultation requests 12 months after we receive them. Basic details needed for conflict checks (name, contact information, practice area, date of inquiry) may be kept longer as professional rules require. If we take your matter, it becomes part of the client file. %s</p>" % te),
             ("Sharing and service providers", "<p>We do not sell your information or share it for advertising. We use these service providers to run the site:</p>"
-                                              "<ul><li>Web hosting: Vercel</li><li>Database: Supabase</li><li>Spam protection: Cloudflare Turnstile</li><li>Confirmation emails: %s</li><li>Maps: Google Maps (when the map loads)</li><li>Video: YouTube (youtube-nocookie, when you press play)</li><li>KakaoTalk: when you contact us there</li></ul>"
-                                              "<p>We may disclose information when required by law, such as a court order.</p>" % te),
-            ("Visitors outside the United States", "<p>Information you send is stored and processed on servers in the United States.</p>"),
+                                              "<ul><li>Web hosting: Vercel Inc. (U.S.)</li><li>Database (consultation requests and articles): Supabase Inc. (U.S. West data center)</li><li>Fonts: Google Fonts (Google LLC), jsDelivr</li><li>Maps: Google Maps (loaded only when you press “Show map”)</li><li>Video: YouTube (youtube-nocookie, loaded only when you press play)</li><li>Email: the office email account (Google Gmail) when you email us</li><li>KakaoTalk: when you contact us there</li></ul>"
+                                              "<p>We may disclose information when required by law, such as a court order.</p>"),
+            ("Visitors outside the United States", "<p>Information you send is stored on servers in the United States and handled by our Los Angeles office. If you apply from Korea, the form asks for your separate consent to this overseas transfer. You may decline and contact us by phone or email instead.</p>"),
             ("Your choices", "<p>You may ask to see, correct, or delete your information using the contact details below. If we must keep certain information under law or professional rules, we will tell you why. Whether the California Consumer Privacy Act applies %s</p>" % te),
             ("Do Not Track", "<p>This site does not track visitors across other websites, so it does not respond differently to browser Do Not Track signals.</p>"),
             ("Children", "<p>We do not knowingly collect information from children under 13.</p>"),
-            ("Security", "<p>Information is sent over an encrypted connection (HTTPS) and only authorized people can access it. No internet transmission is completely secure, so please do not send passport numbers, A-Numbers, Social Security numbers, or other confidential details before a consultation is scheduled.</p>"),
+            ("Security", "<p>Information is sent over an encrypted connection (HTTPS). Consultation requests are locked down by database permissions so only the office's authorized accounts can read them, and those accounts sign in with a password and two-step verification. No internet transmission is completely secure, so please do not send passport numbers, A-Numbers, Social Security numbers, or other confidential details before a consultation is scheduled.</p>"),
             ("Changes", "<p>If we change this policy, we will post the new version here and update the effective date.</p>"),
             ("Contact", "<p>%s</p>" % office_en),
         ]
@@ -2807,6 +2881,43 @@ PAGES = [
 ]
 
 
+# ---------------------------------------------------------------------------
+# 시안 B 영문 하위 페이지 7개(손으로 관리)의 공통 부분 맞추기 (2026-11-28)
+# 본문은 손으로 관리하지만, 헤더·휴대폰 메뉴·푸터·빠른 상담·스크립트는 생성기와 똑같이 다시 넣는다.
+# 예전에는 이 부분을 따로 고쳐야 해서 한국어 페이지보다 뒤처졌다(푸터 연락처, 서랍 메뉴, '변호사 로그인' 등).
+# ---------------------------------------------------------------------------
+def en_hand_b():
+    pages = {"en-about.html": ("about", "about.html"), "en-practice.html": ("practice", "practice.html"),
+             "en-contact.html": ("contact", "contact.html")}
+    pages.update({"en-" + HUBS[k]["slug"]: ("practice", HUBS[k]["slug"]) for k in HUB_ORDER})
+    return pages
+
+
+def sync_en_hand_b(t, out_dir):
+    done = []
+    for name, (active, ko) in en_hand_b().items():
+        path = os.path.join(out_dir, name)
+        with open(path, encoding="utf-8") as f:
+            s = f.read()
+        form_href = "#form" if name == "en-contact.html" else "en-contact.html#form"
+        for pat, rep in (
+            (r'<header class="site-header site-header--b site-header--en" data-header>.*?\n<main id="main">',
+             header_en_b(active, ko, name) + '<main id="main">'),
+            (r'<footer class="site-footer site-footer--b">.*?<nav class="mbar".*?</nav>\n', footer_en_b("", form_href)),
+            (r'(?:<a class="mock-tag"[^\n]*\n)?<script src="\.\./assets/mockup\.js"></script>.*\Z', end(t, "")),
+        ):
+            s, n = re.subn(pat, lambda m: rep, s, count=1, flags=re.S)
+            if n != 1:
+                raise SystemExit("%s: 공통 부분(%s…)을 찾지 못했습니다" % (name, pat[:40]))
+        s = re.sub(r'\s*<p class="mock-memo".*?</p>', "", s, flags=re.S)
+        s = s.replace(" (Design mockup)", "")
+        s = nobr_html(s)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(s)
+        done.append(os.path.relpath(path, ROOT))
+    return done
+
+
 def main():
     written = []
     for t in THEMES.values():
@@ -2818,12 +2929,16 @@ def main():
         if t["key"] == "b":
             jobs.append(("index.html", page_home_b))  # B 홈은 생성기로 만든다(A 홈은 손으로 관리)
             jobs.append(("en-media.html", page_en_media_b))  # 영문 미디어: 확인된 KBS 출연만 (content.py KBS)
+        CURRENT["theme"] = t
         for name, fn in jobs:
             CURRENT["name"] = name
             path = os.path.join(out_dir, name)
             with open(path, "w", encoding="utf-8") as f:
-                f.write(fn(t))
+                f.write(nobr_html(fn(t)))
             written.append(os.path.relpath(path, ROOT))
+        if t["key"] == "b":
+            CURRENT["name"] = None
+            written += sync_en_hand_b(t, out_dir)
     written.append(write_covers_js())
     print("%d files written:" % len(written))
     for w in written:

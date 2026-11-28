@@ -37,8 +37,9 @@ design/mockup/
 │  │                               KBS 방송 출연 띠와 ‘누구를 돕는지’로 바꿈. 업무분야를 누르면 아래 간단 문의의 상담 분야가 골라짐
 │  ├─ (나머지)                     a/와 같은 구조 + 업무분야 상세의 본문 속 상담 줄, 상담 안내의 큰 전화번호 카드
 │  ├─ en-media.html                영문 방송 출연 (생성기가 만든다): content.py KBS의 확인된 7편만
-│  └─ en-*.html (7개)              영문 하위 페이지 (손으로 관리): 소개·업무분야 개요·업무분야 4개·상담. 생성기가 만들지 않으므로
-│                                  헤더·푸터·빠른 상담·상담 신청서를 고치면 이 7개도 따로 고쳐야 함
+│  └─ en-*.html (7개)              영문 하위 페이지: 소개·업무분야 개요·업무분야 4개·상담. 본문은 손으로 관리하고,
+│                                  헤더·휴대폰 메뉴·푸터·빠른 상담·스크립트는 생성기가 빌드 때마다 다시 맞춘다(sync_en_hand_b).
+│                                  상담 신청서 본문은 손으로 고친다(동의 조각은 build.py form_consent 와 같게)
 │  (a/, b/ 공통) privacy·disclaimer·accessibility.html, en-privacy·en-disclaimer·en-accessibility.html
 │                                  정책 페이지 (생성기가 만든다). 푸터 정책 링크와 상담 신청서 동의 문구가 여기로 연결됨.
 │                                  시행일·자격 주(州)·보관 기간 등은 '확인 필요'로 표시
@@ -59,10 +60,12 @@ design/mockup/
 
 ## 페이지 다시 만들기
 
-A 홈(`a/index.html`)과 B 영문 하위 페이지 7개(`b/en-about`·`en-contact`·`en-practice*.html`)를 뺀 나머지 36페이지(A 서브 11개 + 정책 6개, B 홈 + 서브 11개 + 영문 미디어 + 정책 6개)는 생성기로 만듭니다. 손으로 관리하는 페이지는 공통 부분을 바꾸면 따로 맞춰야 합니다(정책 링크·SRI·canonical/og 태그는 이미 넣어 둠).
+A 홈(`a/index.html`)과 B 영문 하위 페이지 7개(`b/en-about`·`en-contact`·`en-practice*.html`)를 뺀 나머지 36페이지(A 서브 11개 + 정책 6개, B 홈 + 서브 11개 + 영문 미디어 + 정책 6개)는 생성기로 만듭니다. A 홈은 공통 부분을 바꾸면 따로 맞춰야 합니다. B 영문 하위 7개는 헤더·푸터 등 공통 부분을 생성기가 맞춥니다(본문만 손으로 관리).
 
 - 검색·공유 미리보기: `head()`가 canonical, 한·영 짝 hreflang, Open Graph, 홈에는 구조화 데이터(LegalService)를 넣습니다. 기준 주소는 `build.py`의 `SITE_BASE`(지금은 발표용 Vercel 주소)이며 실제 도메인이 정해지면 그것만 바꿉니다. 게시글 상세(`post.html`)의 고정 제목·설명은 중립 문구이고, 글별 값은 `live.js`가 채웁니다(실제 사이트는 서버에서).
-- 외부 스크립트(supabase-js, DOMPurify)에는 무결성 검사(SRI `integrity`)를 붙였습니다. 버전을 올리면 해시도 다시 계산해야 합니다: `curl -sL <주소> | openssl dgst -sha384 -binary | openssl base64 -A` 헤더·푸터·빠른 상담 버튼이 모든 페이지에서 같게 유지됩니다. B 전용 화면은 `build.py`의 ‘시안 B 전용’ 구역(`page_home_b`, `about_b`, `practice_b`, `header_b`, `footer_b` 등)에 있습니다.
+- 스크립트 라이브러리(supabase-js, DOMPurify)는 `assets/vendor/`에 직접 두고 무결성 검사(SRI `integrity`)를 붙였습니다(2026-11-28부터. CSP가 외부 스크립트를 허용하지 않음). 버전을 올리면 파일을 바꾸고 해시도 다시 계산해야 합니다: `openssl dgst -sha384 -binary <파일> | openssl base64 -A`
+- 페이지 본문 글자의 서식 번호(I-864, O-1B)는 생성기(`nobr_html`)가 하이픈에서 줄바꿈되지 않게 처리합니다. 전화번호 같은 숫자-숫자는 건드리지 않습니다.
+- 헤더·푸터·빠른 상담 버튼이 모든 페이지에서 같게 유지됩니다. B 전용 화면은 `build.py`의 ‘시안 B 전용’ 구역(`page_home_b`, `about_b`, `practice_b`, `header_b`, `footer_b` 등)에 있습니다.
 
 ```
 python3 design/mockup/_build/build.py
@@ -81,7 +84,10 @@ python3 design/mockup/_build/build.py
 - 발행한 글은 게시판, 홈의 최신 소식·칼럼, 상단 소식 띠, 업무분야 페이지 '관련 글', 게시글 상세(`/post?id=번호`)에 바로 나타납니다(`assets/live.js`).
 - 데이터베이스: Supabase 프로젝트 `vk-proposal-demo` (ref `inkaxcxdgrsluikccsln`, us-west-1, kish1919 조직). 설계는 `_build/supabase/schema.sql`, 기존 글 53편은 `_build/seed.py` → `_build/supabase/seed.sql`.
 - 권한: 누구나 발행된 글만 읽기. 쓰기·고치기·지우기·사진 올리기는 `editors` 표에 등록된 계정만(행 수준 보안). `assets/config.js`의 키는 공개용(anon) 키입니다.
-- 시연 계정 2개(변호사님용 `vincent`, 제작사용 `agency`)는 저장소에 넣지 않았습니다. 비밀번호는 Supabase 대시보드 Authentication에서 바꿀 수 있습니다.
+- 시연 계정 2개(변호사님 계정, 제작사용 `agency`)는 저장소에 넣지 않았습니다. 비밀번호는 Supabase 대시보드 Authentication에서 바꿀 수 있습니다.
+- 로그인(2026-11-28부터): 이메일 전체와 비밀번호를 넣은 뒤 인증 앱(Google Authenticator 등)의 6자리 코드를 넣습니다. 처음 로그인하면 QR 코드로 인증 앱을 등록합니다. 변호사님 이메일을 공개 파일(config.js)에 넣지 않으므로 `vincent` 같은 짧은 아이디는 더 이상 쓰지 않습니다(`agency`는 `agency@example.com` 단축으로 남음).
+- 데이터베이스 변경 순서와 대시보드 설정(가입 막기, 비밀번호 규칙, 백업, 상담 신청 알림 메일)은 [`_build/supabase/README.md`](_build/supabase/README.md)에 있습니다. 순서: `schema.sql` → `002` → `003_security_hardening` → `004_inquiries`.
+- 상담 신청서: 모든 신청서가 Supabase 함수 `submit_inquiry`로 실제 접수됩니다(004 적용 후). 서버가 칸 검사·스팸 함정 칸·연속 신청 제한을 하고, 받은 신청은 글쓰기 화면의 '상담 신청함'(승인자만)에서 봅니다. 한국에서 신청하면(현재 위치 한국, +82, 010) 개인정보 국외 이전 동의를 따로 받습니다. 004 적용 전에는 신청서가 '보내지 못했습니다. 전화·이메일로 연락해 주세요'를 보여 줍니다.
 - 비용: 이 프로젝트가 켜져 있는 동안 Supabase 사용료가 붙습니다. 시연이 끝나면 대시보드에서 프로젝트를 일시 정지(Pause)하거나 삭제하세요. 그러면 사이트는 자동으로 정적 시안 내용으로 돌아갑니다.
 
 ## Vercel 배포 (발표용 사이트 3개)
@@ -92,7 +98,9 @@ python3 design/mockup/_build/build.py
 | https://vk-proposal-a.vercel.app | 시안 A (첫 화면이 홈) · `/write` 글쓰기 화면 |
 | https://vk-proposal-b.vercel.app | 시안 B · `/write` 글쓰기 화면 |
 
-배포용 폴더는 `_build/export.py`가 `dist/` 아래에 따로 만듭니다(원본은 그대로). 발표용으로 '시안' 배지, 시안 메모, '상세 화면 예시' 표시를 숨기고, 주소에서 `.html`을 빼며, 모든 응답에 `X-Robots-Tag: noindex` 헤더를 붙입니다. '확인 필요' 표시와 푸터의 '디자인 시안' 한 줄은 남깁니다. 글쓰기 화면은 시안 사이트마다 같은 주소 안(`/write`)에 넣어, 푸터 '변호사 로그인'으로 로그인한 뒤 그 사이트에서 글쓰기 버튼이 보이게 합니다. 표지의 '글쓰기 화면 보기'는 시안 A의 `/write`로 갑니다.
+배포용 폴더는 `_build/export.py`가 `dist/` 아래에 따로 만듭니다(원본은 그대로). 발표용으로 '시안' 배지, 시안 메모, '상세 화면 예시' 표시를 숨기고, 주소에서 `.html`을 빼며, 모든 응답에 `X-Robots-Tag: noindex` 헤더를 붙입니다. '확인 필요' 표시는 남깁니다. 화면의 '시안' 문구(제목의 시안 이름, 푸터 안내, 시안 메모, '전송되지 않음')는 2026-11-28에 생성기에서 뺐습니다.
+
+**정식 공개:** `python3 _build/export.py --launch https://실제도메인` 은 시안 B를 `dist/launch/`에 만듭니다. noindex 메타와 X-Robots-Tag를 빼고, canonical·og·hreflang·구조화 데이터의 Vercel 주소를 실제 도메인으로 바꿉니다. '확인 필요' 표시가 하나라도 남아 있으면 페이지별 개수를 보여 주고 멈춥니다(`--check`로 확인만 가능). `assets/config.js`의 `sites`도 실제 도메인으로 바꿔야 합니다. 글쓰기 화면은 시안 사이트마다 같은 주소 안(`/write`)에 넣어, 푸터 '변호사 로그인'으로 로그인한 뒤 그 사이트에서 글쓰기 버튼이 보이게 합니다. 표지의 '글쓰기 화면 보기'는 시안 A의 `/write`로 갑니다.
 
 시안을 고친 뒤 다시 올리기:
 
@@ -121,7 +129,9 @@ for d in vk-proposal-a vk-proposal-b vk-proposal; do npx vercel@latest deploy --
 | 스크롤에 따라 그려지는 상담 절차 경로 | 상담 안내 | Alma |
 | 게시판 분류·업무분야·검색·페이지 나누기 (`?cat=`, `?area=`, `?q=` 주소로 바로 열기) | 이민법 소식, 전문가 칼럼 | Fragomen |
 | 페이지 안 메뉴(현재 위치 표시) | 변호사 소개, 업무분야 허브, 상담 안내 | — |
-| 상담 신청서: 필수 항목 검사, 카카오톡 선택 시 ID 칸 표시, 글자 수 (A 홈은 4칸짜리 짧은 신청서) | 홈, 상담 안내, English | 대륜, Herman |
+| 상담 신청서: 필수 항목 검사, 카카오톡 선택 시 ID 칸 표시, 글자 수, 실제 접수(submit_inquiry), 한국에서 신청 시 국외 이전 동의, 선택 문자 수신 동의, 스팸 함정 칸 (A 홈은 4칸짜리 짧은 신청서. A 홈은 손으로 관리해 아직 예전 모양) | 홈, 상담 안내, English | 대륜, Herman |
+| 오시는 길 지도: '지도 보기'를 눌러야 Google 지도를 불러옴(개인정보처리방침과 일치) | 상담 안내 | — |
+| 글 공유: 페이스북·스레드 공유 창, 카카오톡은 휴대폰 공유 창 또는 링크 복사(카카오 앱 키가 생기면 바꿈) | 게시글 상세 | — |
 | 데스크톱 오른쪽 빠른 메뉴, 모바일 하단 고정 상담 바 | 공통 | 대륜 |
 | 읽기 진행 막대, 목차 따라가기, 링크 복사 | 게시글 상세 | — |
 | 글쓰기: 게시판·유형 선택, 글 템플릿 4종, 사진 끌어다 놓기, 발행 전 확인, SNS 공유 키트 | write.html | 기획서 §8 |

@@ -15,20 +15,39 @@
 <script src="assets/icons.js"></script>
 <a class="skip-link" href="#editor">글쓰기로 건너뛰기</a>
 
-<!-- 로그인 (시연판 계정) -->
+<!-- 로그인: 이메일 + 비밀번호 → 2단계 인증(인증 앱 6자리) -->
 <div class="login" data-login hidden>
   <form class="login__card" data-login-form novalidate>
     <span class="adm-mark adm-mark--lg">VK</span>
     <h1>관리자 로그인</h1>
     <p class="login__sub">김형걸 이민법 변호사 홈페이지 · 시연판</p>
-    <label class="login__field"><span>아이디</span><input name="id" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label class="login__field"><span>이메일</span><input name="id" type="email" inputmode="email" placeholder="name@example.com" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
     <label class="login__field"><span>비밀번호</span><input name="pw" type="password" autocomplete="current-password" required></label>
     <label class="adm-check login__keep"><input type="checkbox" name="keep" data-login-keep>이 컴퓨터에 로그인 유지 <small>(여럿이 쓰는 컴퓨터에서는 끄세요)</small></label>
     <p class="login__err" data-login-err role="alert"></p>
     <button class="adm-btn adm-btn--primary adm-btn--block" type="submit" data-login-btn>로그인</button>
-    <p class="login__note">‘로그인 유지’를 켜면 이 기기에서는 로그인 상태가 유지되고, 끄면 이 창을 닫을 때 로그아웃됩니다. 60분 동안 아무것도 하지 않으면 자동으로 로그아웃됩니다(쓰던 글은 이 브라우저에 보관). 로그인해 있는 동안 홈페이지 화면 왼쪽 아래에 <b>글쓰기</b> 버튼이, 글 화면에는 <b>이 글 고치기</b> 버튼이 나타납니다.</p>
+    <p class="login__note">비밀번호 다음에 휴대폰 인증 앱의 6자리 숫자를 한 번 더 넣습니다(2단계 인증). ‘로그인 유지’를 켜면 이 기기에서는 로그인 상태가 유지되고, 끄면 이 창을 닫을 때 로그아웃됩니다. 60분 동안 아무것도 하지 않으면 자동으로 로그아웃됩니다(쓰던 글은 이 브라우저에 보관). 로그인해 있는 동안 홈페이지 화면 왼쪽 아래에 <b>글쓰기</b> 버튼이, 글 화면에는 <b>이 글 고치기</b> 버튼이 나타납니다.</p>
     <p class="login__note">시연판입니다. 여기서 발행한 글은 시안 사이트 A·B의 이민법 소식·전문가 칼럼 게시판과 업무분야 페이지에 실제로 실립니다.</p>
     <p class="login__links"><a href="index.html" data-back-link>시안 표지로 돌아가기</a></p>
+  </form>
+  <form class="login__card" data-mfa-form novalidate hidden>
+    <span class="adm-mark adm-mark--lg">VK</span>
+    <h1 data-mfa-title>2단계 인증</h1>
+    <div class="mfa__enroll" data-mfa-enroll hidden>
+      <ol class="mfa__steps">
+        <li>휴대폰에 인증 앱을 설치합니다 (Google Authenticator, Microsoft Authenticator 등 무료 앱).</li>
+        <li>앱에서 <b>QR 코드 스캔</b>을 눌러 아래 그림을 찍습니다.</li>
+        <li>앱에 나온 6자리 숫자를 아래 칸에 넣습니다.</li>
+      </ol>
+      <img class="mfa__qr" data-mfa-qr alt="인증 앱 등록용 QR 코드" width="200" height="200">
+      <p class="mfa__secret">QR 코드를 찍을 수 없으면 앱에서 ‘설정 키 입력’을 고르고 이 키를 넣으세요.<code data-mfa-secret></code></p>
+    </div>
+    <p class="login__sub" data-mfa-help></p>
+    <label class="login__field"><span>인증 코드 (6자리)</span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" required></label>
+    <p class="login__err" data-mfa-err role="alert"></p>
+    <button class="adm-btn adm-btn--primary adm-btn--block" type="submit" data-mfa-btn>확인</button>
+    <p class="login__note">휴대폰을 바꾸거나 인증 앱을 지웠으면 로그인할 수 없습니다. 제작사에 알려 주시면 등록을 지워 드리고, 다시 로그인할 때 새로 등록합니다.</p>
+    <p class="login__links"><button class="adm-link" type="button" data-mfa-cancel>로그아웃하고 처음으로</button></p>
   </form>
 </div>
 
@@ -51,7 +70,7 @@
     <button class="adm-quick" type="button" data-pick-board="news"><svg class="ic" aria-hidden="true"><use href="#i-pen"/></svg>이민법 소식 쓰기</button>
     <button class="adm-quick" type="button" data-pick-board="column"><svg class="ic" aria-hidden="true"><use href="#i-pen"/></svg>전문가 칼럼 쓰기</button>
     <button class="adm-quick" type="button" data-template="bulletin"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg>이달의 영주권 문호</button>
-    <button class="adm-quick" type="button" data-toast="시연판에서는 상담 신청서가 전송되지 않습니다. 실제 사이트에서는 여기서 새 문의를 확인합니다."><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg>상담 문의 확인</button>
+    <button class="adm-quick" type="button" data-inq-open aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg>상담 신청함 <span class="adm-count" data-inq-badge hidden></span></button>
     <div class="adm-goal">
       <p>이번 달 올라간 글 <b data-goal-count>–</b>편 <span>/ 목표 8편</span></p>
       <div class="adm-goal__bar" role="progressbar" aria-label="이번 달 목표" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0" data-goal-bar><span style="width:0%"></span></div>
@@ -245,11 +264,27 @@
   </div>
 </div>
 
+<!-- 상담 신청함: 승인자만. 개인정보라 창을 닫거나 로그아웃하면 화면에서 지운다 -->
+<div class="inq" data-inq-box role="dialog" aria-modal="true" aria-labelledby="inq-title" hidden>
+  <div class="inq__panel">
+    <div class="inq__bar">
+      <h2 id="inq-title">상담 신청함</h2>
+      <div class="pv__sites" role="group" aria-label="보기">
+        <button type="button" data-inq-filter="new" aria-pressed="true">새 신청 <span class="adm-count" data-inq-count hidden></span></button>
+        <button type="button" data-inq-filter="all" aria-pressed="false">전체</button>
+      </div>
+      <button class="kit__close inq__close" type="button" aria-label="상담 신청함 닫기" data-inq-close><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <p class="inq__note"><b>개인정보가 담겨 있습니다.</b> 다른 사람이 화면을 보지 않게 하고, 내용을 복사해 다른 곳(메신저·개인 메일 등)에 옮기지 마세요. 상담을 마치면 ‘처리함으로 표시’를 눌러 주세요. 접수한 지 12개월이 지난 신청은 자동으로 지워집니다. 최근 100건까지 보입니다.</p>
+    <ol class="inq__list" data-inq-list></ol>
+  </div>
+</div>
+
 <div class="adm-toast" role="status" aria-live="polite" data-toast-box></div>
-<!-- 외부 스크립트는 SRI(integrity)로 내용이 바뀌지 않았는지 브라우저가 확인한다. 버전을 올리면 해시도 다시 계산할 것:
-     curl -sL URL | openssl dgst -sha384 -binary | openssl base64 -A -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js" integrity="sha384-+VfUPEb0PdtChMwmBcBmykRMDd+v6D/oFmB3rZM/puCMDYcIvF968OimRh4KQY9a" crossorigin="anonymous"></script>
+<!-- supabase-js·DOMPurify 는 이 사이트에 직접 둔다(assets/vendor, jsdelivr 원본과 같은 파일). SRI(integrity)로 내용이 바뀌지 않았는지 브라우저가 확인한다.
+     버전을 올리면 해시도 다시 계산할 것: openssl dgst -sha384 -binary 파일 | openssl base64 -A -->
+<script src="assets/vendor/supabase-2.45.4.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug"></script>
+<script src="assets/vendor/purify-3.1.6.min.js" integrity="sha384-+VfUPEb0PdtChMwmBcBmykRMDd+v6D/oFmB3rZM/puCMDYcIvF968OimRh4KQY9a"></script>
 <script src="assets/config.js"></script>
 <script src="assets/admin.js"></script>
 </body>

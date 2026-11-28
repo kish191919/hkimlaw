@@ -339,7 +339,8 @@ body.nav-open .mnav { visibility: visible; transform: none; }
   padding: 15px 18px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--surface);
   font-weight: 600; transition: border-color .15s, transform .15s, background-color .15s;
 }
-.quiz__opt:hover { border-color: var(--accent); transform: translateY(-1px); }
+/* 터치 기기에서는 누른 뒤에도 :hover가 남아 다음 질문의 같은 자리 선택지가 강조돼 보이므로 마우스가 있을 때만 */
+@media (hover: hover) { .quiz__opt:hover { border-color: var(--accent); transform: translateY(-1px); } }
 .quiz__opt .ic { color: var(--accent-text); opacity: .7; }
 .quiz__back { margin-top: 18px; font-size: 14px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
 .quiz__result h3 { font-family: var(--font-serif); font-weight: var(--serif-weight-strong); font-size: 26px; line-height: 1.35; margin: 6px 0 12px; }
@@ -462,6 +463,7 @@ body.motion-paused *, body.motion-paused *::before, body.motion-paused *::after 
 .car-btn { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--line); background: var(--surface); transition: transform .2s, border-color .2s; }
 .car-btn:hover { border-color: var(--ink); transform: translateY(-2px); }
 .car-btn .ic { width: 20px; height: 20px; }
+.car-btn:disabled { opacity: .35; cursor: default; transform: none; border-color: var(--line); }
 
 /* ---------- FAQ ---------- */
 .faq details { border-bottom: 1px solid var(--line); }
@@ -500,6 +502,12 @@ body.motion-paused *, body.motion-paused *::before, body.motion-paused *::after 
 .check input { width: 19px; height: 19px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
 .check.is-invalid { color: #C0392B; }
 .form-note { font-size: 12.5px; color: var(--muted); }
+/* 상담 신청 결과 안내 (mockup.js setStatus). 성공·실패 문구가 토스트가 사라진 뒤에도 남는다 */
+.form-status { margin: 0; padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.6; border: 1px solid var(--field-line); }
+.form-status.is-ok { border-color: #2f7d4f; background: #eef7f1; color: #1d5234; }
+.form-status.is-error { border-color: #b3261e; background: #fdf0ef; color: #8c1d18; }
+/* 스팸 함정 칸(website): 사람에게는 보이지 않고 Tab으로도 가지 않는다 */
+.hp { position: absolute !important; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 
 /* ---------- 게시글 상세(공통) ---------- */
 .progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 120; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); }
@@ -510,7 +518,7 @@ body.motion-paused *, body.motion-paused *::before, body.motion-paused *::after 
 .post-title {
   font-family: var(--font-serif); font-weight: var(--serif-weight);
   font-size: clamp(32px, 4.8vw, 56px); line-height: 1.22; letter-spacing: -.03em;
-  margin: 16px 0 24px; max-width: 17em;
+  margin: 16px 0 24px; max-width: 17em; text-wrap: balance;
 }
 .post-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; font-size: 14.5px; color: var(--muted); }
 .post-meta .author { display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 700; }
@@ -568,9 +576,10 @@ body.motion-paused *, body.motion-paused *::before, body.motion-paused *::after 
 @media (max-width: 560px) { .author-box { grid-template-columns: 1fr; } }
 .toc { position: sticky; top: calc(var(--header-h) + 32px); font-size: 14.5px; }
 .toc__title { font-size: 12.5px; letter-spacing: .14em; font-weight: 800; color: var(--muted); margin-bottom: 12px; }
-.toc > a { display: block; padding: 8px 0 8px 16px; border-left: 2px solid var(--line); color: var(--muted); transition: color .2s, border-color .2s; }
-.toc > a:hover { color: var(--ink); }
-.toc > a.is-active { border-color: var(--accent); color: var(--ink); font-weight: 700; }
+/* 목차 링크는 live.js가 채우는 <div data-post-toc-links> 안에 있다 (.toc > a 만으로는 꾸밈이 안 붙어 한 줄로 이어졌다) */
+.toc > a, .toc__links > a, [data-post-toc-links] > a { display: block; padding: 8px 0 8px 16px; border-left: 2px solid var(--line); color: var(--muted); transition: color .2s, border-color .2s; }
+.toc > a:hover, [data-post-toc-links] > a:hover { color: var(--ink); }
+.toc > a.is-active, [data-post-toc-links] > a.is-active { border-color: var(--accent); color: var(--ink); font-weight: 700; }
 .aside-card { margin-top: 28px; padding: 22px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--line); }
 .aside-card h3 { font-size: 17px; margin-bottom: 6px; }
 .aside-card p { font-size: 14.5px; color: var(--muted); margin-bottom: 14px; }

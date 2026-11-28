@@ -2,7 +2,11 @@
    - assets/config.js 에 Supabase 설정이 있으면: 로그인 → 글 저장·검토 요청·승인 발행·예약·고치기·휴지통, 사진·영상 올리기.
    - 설정이 없으면: 예전 시안처럼 화면 안에서만 동작하고 아무것도 저장하지 않는다.
    - 역할: 작성자(author)는 '검토 요청'까지, 승인자(approver, 변호사님)가 '승인·발행'해야 사이트에 실린다.
-     실제 막는 곳은 데이터베이스(행 수준 보안 + 트리거, _build/supabase/migrations/002_review_workflow.sql)다.
+     실제 막는 곳은 데이터베이스(행 수준 보안 + 트리거, _build/supabase/migrations/002·003)다.
+   - 발행된 글(예약 글 포함)은 승인자만 고치거나 내린다. 작성자는 자기가 쓴, 발행되지 않은 글만 휴지통에 넣고 지운다.
+   - 로그인: 이메일 + 비밀번호 다음에 인증 앱(TOTP) 6자리 코드까지 확인해야 쓰기 권한이 생긴다(2단계 인증, 003).
+     처음 로그인하면 인증 앱 등록 화면(QR 코드)이 나온다.
+   - 상담 신청함: 승인자에게만 보인다(004_inquiries.sql). 개인정보라 화면에서만 보고 내려받지 않는다.
    - 시간: 예약 시간·이번 달 목표·알림 문구는 모두 LA 시간(America/Los_Angeles) 기준. 브라우저 시간대와 상관없다.
    - 쓰던 글은 이 브라우저(localStorage)에 자동 보관했다가, 다시 열면 불러올지 묻는다. */
 (function () {
@@ -13,11 +17,9 @@
   var cfg = window.VK_CONFIG || {};
   var SITES = cfg.sites || {};
   var LIVE = !!(cfg.supabaseUrl && cfg.supabaseKey && window.supabase);
-  /* 시연판 아이디(vincent 등)는 '아이디@loginDomain' 이메일로 바꿔 로그인한다. 실제 이메일(@ 포함)을 넣으면 그대로 쓴다. */
-  var LOGIN_DOMAIN = cfg.loginDomain || 'example.com';
-  /* 아이디 → 실제 로그인 이메일 (config.js loginAliases). 대소문자 구분 없음. 없으면 '아이디@loginDomain' */
-  var LOGIN_ALIASES = {};
-  Object.keys(cfg.loginAliases || {}).forEach(function (k) { LOGIN_ALIASES[k.toLowerCase()] = cfg.loginAliases[k]; });
+  /* 로그인 칸에는 이메일 전체를 넣는다. '@' 가 없으면 시연용 계정으로 보고 '아이디@loginDomain' 으로 바꾼다(config.js, 예: agency).
+     실제 계정 이메일은 공개 파일(config.js)에 적지 않는다. */
+  var LOGIN_DOMAIN = cfg.loginDomain || '';
   var BASE_URL = (cfg.supabaseUrl || '').replace(/\/$/, '');
   var STORAGE_PREFIX = BASE_URL + '/storage/v1/object/public/post-images/';
   var REF = '';
@@ -26,6 +28,7 @@
   var KEEP_KEY = 'vk-keep-login', ACTIVE_KEY = 'vk-last-active', FAIL_KEY = 'vk-login-fail', AUTOSAVE_PREFIX = 'vk-autosave:';
   var IDLE_MS = 60 * 60000;
   var MIGRATION_MSG = '데이터베이스 업데이트(002_review_workflow.sql)가 아직 적용되지 않아 글쓰기 화면을 쓸 수 없습니다. 제작사에 알려 주세요. 사이트의 글은 그대로 보입니다.';
+  var NO_RIGHT = '이 계정으로는 할 수 없는 일입니다. 사이트에 싣기(발행), 발행된 글 고치기·내리기, 다른 분이 쓴 글을 휴지통에 넣기·되살리기·영구 삭제는 승인 권한이 있는 분만 할 수 있습니다.';
   var NO_PURIFY = '글을 안전하게 정리하는 도구(DOMPurify)를 불러오지 못해 저장하지 않았습니다. 인터넷 연결을 확인하고 새로고침해 주세요. 쓰던 내용은 이 브라우저에 보관했습니다.';
   var DISCLAIMER = '일반 정보이며 법률 자문이 아닙니다.';
 
@@ -160,7 +163,7 @@
       if (/https/.test(all)) return { text: '링크·사진 주소는 https:// 로 시작해야 합니다.' };
       return { text: '입력한 내용 중 저장 규칙에 맞지 않는 칸이 있습니다.' };
     }
-    if (c === '42501' || /row-level security|permission/i.test(m)) return { text: '이 계정으로는 할 수 없는 일입니다. 사이트에 싣기(발행)와 발행된 글을 휴지통에 넣기·되살리기는 승인 권한이 있는 분만 할 수 있습니다.' };
+    if (c === '42501' || /row-level security|permission|trash_not_allowed/i.test(m)) return { text: NO_RIGHT };
     if (/maximum allowed size|too large|413/i.test(m)) return { text: '파일이 너무 큽니다. 파일 하나에 50MB까지 올릴 수 있습니다.' };
     if (/mime type|not supported/i.test(m)) return { text: '이 형식의 파일은 올릴 수 없습니다.' };
     if (/Failed to fetch|NetworkError|Load failed|AbortError|timeout/i.test(m) || (err && err.status === 0)) return { text: '인터넷 연결을 확인해 주세요.' };
@@ -201,15 +204,20 @@
 
   /* ---------- 역할에 따른 버튼 ---------- */
   function isApprover() { return !LIVE || !!(state.me && state.me.role === 'approver'); }
+  /* 작성자가 연 발행된 글(예약 글 포함): 읽기만 한다. 고치거나 내리는 것은 승인자만 (003) */
+  function locked() { return LIVE && !!state.me && !isApprover() && state.editingStatus === 'published'; }
+  var LOCKED_NOTE = '발행된 글은 승인 권한이 있는 분(변호사님)만 고치거나 사이트에서 내릴 수 있습니다. 고칠 점이 있으면 변호사님께 알려 주세요.';
   function refreshButtons() {
-    var st = state.editingStatus, appr = isApprover();
+    var st = state.editingStatus, appr = isApprover(), lock = locked();
     if (!LIVE) publishBtn.textContent = st === 'published' ? '고친 내용 발행' : '발행하기';
     else if (appr) publishBtn.textContent = st === 'published' ? '고친 내용 발행' : '승인·발행';
     else publishBtn.textContent = st === 'published' ? '고친 내용 검토 요청' : (st === 'review' ? '검토 요청 다시 보내기' : '검토 요청');
     draftBtn.textContent = st === 'published' && !state.editingFuture ? '사이트에서 내리고 임시 저장' : '임시 저장';
-    deleteBtn.hidden = !state.editingId;
+    deleteBtn.hidden = !state.editingId || lock;
+    [publishBtn, draftBtn].forEach(function (b) { b.disabled = state.busy || lock; });
     var note = '';
-    if (LIVE && state.me && !appr) note = '‘검토 요청’을 보내면 승인 권한이 있는 분(변호사님)이 확인한 뒤 사이트에 싣습니다.' + (st === 'published' ? ' 발행된 글을 고쳐 검토 요청하면 승인될 때까지 사이트에서 내려갑니다.' : '');
+    if (lock) note = LOCKED_NOTE;
+    else if (LIVE && state.me && !appr) note = '‘검토 요청’을 보내면 승인 권한이 있는 분(변호사님)이 확인한 뒤 사이트에 싣습니다.';
     else if (LIVE && appr && st === 'review') note = '검토 요청된 글입니다' + (state.editingAuthor ? ' (' + state.editingAuthor + ')' : '') + '. 내용을 확인한 뒤 ‘승인·발행’을 누르세요. 고칠 점이 있으면 ‘임시 저장’으로 돌려보내면 됩니다.';
     reviewNote.textContent = note;
     reviewNote.hidden = !note;
@@ -1058,10 +1066,12 @@
   function setBusy(on) {
     state.busy = on;
     [publishBtn, draftBtn, deleteBtn, previewBtn].forEach(function (b) { b.disabled = on; });
+    if (!on && locked()) [publishBtn, draftBtn].forEach(function (b) { b.disabled = true; });
   }
   var SAVE_FIELDS = 'id,status,published_at,updated_at,body_html,author_name';
   function save(status) {
     if (state.busy) return;
+    if (locked()) { toast(LOCKED_NOTE, 6000); return; }
     if (status === 'draft' && state.editingStatus === 'published' && !window.confirm(state.editingFuture
       ? '이 글은 발행 예약이 되어 있습니다. 임시 저장하면 예약이 취소됩니다. 계속할까요?'
       : '이 글은 지금 사이트에 보이고 있습니다.\n임시 저장하면 사이트에서 내립니다. 계속할까요?')) return;
@@ -1082,7 +1092,7 @@
     sb.from('posts').insert(rec).select(SAVE_FIELDS).then(function (res) {
       if (res.error && res.error.code === '23505' && /client_key/.test((res.error.message || '') + (res.error.details || ''))) {
         /* 앞서 누른 저장이 이미 들어갔다(응답만 못 받은 경우). 그 글을 찾아 이번 내용으로 고친다 */
-        sb.from('posts').select('id,status,updated_at,published_at').eq('client_key', state.clientKey).maybeSingle().then(function (r2) {
+        findByClientKey(state.clientKey).then(function (r2) {
           if (r2.error || !r2.data) { onErr(r2.error || res.error); return; }
           state.editingId = r2.data.id; state.editingStatus = r2.data.status; state.loadedAt = r2.data.updated_at;
           delete rec.client_key;
@@ -1093,6 +1103,15 @@
       if (res.error) { onErr(res.error); return; }
       saved((res.data || [])[0], status, html);
     }, onErr);
+  }
+  /* client_key 로 글 찾기: 003 부터는 숨긴 칸이라 함수로 묻는다. 003 전 DB 에서는 예전처럼 칸을 직접 읽는다 */
+  function findByClientKey(k) {
+    return sb.rpc('find_post_by_client_key', { k: k }).then(function (r) {
+      if (r.error && (r.error.code === 'PGRST202' || r.error.code === '42883')) {
+        return sb.from('posts').select('id,status,updated_at,published_at').eq('client_key', k).maybeSingle();
+      }
+      return { error: r.error, data: r.error ? null : (r.data || [])[0] || null };
+    });
   }
   /* 불러온 뒤 다른 곳에서 고쳤으면(updated_at 이 달라졌으면) 0줄이 바뀐다 → 덮어쓰지 않는다 */
   function doUpdate(rec, status, html, onErr) {
@@ -1159,7 +1178,7 @@
     sb.from('posts').update({ deleted_at: new Date().toISOString() }).eq('id', id).select('id').then(function (res) {
       setBusy(false);
       if (res.error) { fail('휴지통으로 옮기지 못했습니다.', res.error); return; }
-      if (!res.data || !res.data.length) { toast('휴지통으로 옮기지 못했습니다. 글을 다시 불러와 주세요.'); return; }
+      if (!res.data || !res.data.length) { toast('휴지통으로 옮기지 못했습니다. 발행된 글은 승인 권한이 있는 분만 내릴 수 있습니다. 아니라면 글을 다시 불러와 주세요.', 7000); return; }
       toast('휴지통으로 옮겼습니다. 왼쪽 목록의 ‘휴지통’에서 되살릴 수 있습니다.', 5000);
       if (state.editingId === id) { state.dirty = false; resetForm(); }
       loadMine(); loadGoal();
@@ -1172,6 +1191,7 @@
       setBusy(false);
       if (res.error) { fail('되살리지 못했습니다.', res.error); return; }
       var p = (res.data || [])[0];
+      if (!p) { toast('되살리지 못했습니다. ' + NO_RIGHT, 7000); return; }
       toast(p && p.status === 'published' ? '되살렸습니다. 사이트에 다시 보입니다.' : '되살렸습니다.');
       loadMine(); loadGoal();
     }, function (err) { setBusy(false); fail('되살리지 못했습니다.', err); });
@@ -1186,7 +1206,7 @@
       return sb.from('posts').delete().eq('id', id).select('id').then(function (res) {
         setBusy(false);
         if (res.error) { fail('지우지 못했습니다.', res.error); return; }
-        if (!res.data || !res.data.length) { toast('지우지 못했습니다. 휴지통에 있는 글만 영구 삭제할 수 있습니다.'); return; }
+        if (!res.data || !res.data.length) { toast('지우지 못했습니다. 휴지통에 있는 글만 영구 삭제할 수 있고, 발행 상태로 휴지통에 들어간 글은 승인 권한이 있는 분만 지울 수 있습니다.', 7000); return; }
         removePaths(paths);
         toast('영구 삭제했습니다.' + (paths.length ? ' 사진·영상 ' + paths.length + '개도 지웠습니다.' : ''));
         loadMine(); loadGoal();
@@ -1228,11 +1248,13 @@
           : p.status === 'draft' ? '<span class="st st--draft">임시</span>'
           : p.status === 'review' ? '<span class="st st--review">검토 대기</span>'
           : future ? '<span class="st st--later">예약</span>' : '<span class="st st--live">발행</span>';
+        /* 발행된 글(예약 포함)은 승인자만 고치고 내린다. 작성자에게는 읽기만 열어 준다 (다른 분 글인지는 데이터베이스가 확인) */
+        var canTouch = isApprover() || p.status !== 'published';
         var actions = p.deleted_at
-          ? '<button type="button" data-restore="' + p.id + '">되살리기</button><button type="button" data-purge="' + p.id + '" data-title="' + esc(p.title) + '">영구 삭제</button>'
+          ? (canTouch ? '<button type="button" data-restore="' + p.id + '">되살리기</button><button type="button" data-purge="' + p.id + '" data-title="' + esc(p.title) + '">영구 삭제</button>' : '<span>승인자만 되살릴 수 있음</span>')
           : (p.status === 'published' && !future ? '<a href="' + site(HOME, 'post.html') + '?id=' + p.id + '" target="_blank" rel="noopener">보기</a>' : '') +
-            '<button type="button" data-edit="' + p.id + '">' + (p.status === 'review' && isApprover() ? '검토하기' : '고치기') + '</button>' +
-            '<button type="button" data-del="' + p.id + '" data-title="' + esc(p.title) + '">휴지통</button>';
+            '<button type="button" data-edit="' + p.id + '">' + (p.status === 'review' && isApprover() ? '검토하기' : (canTouch ? '고치기' : '열어 보기')) + '</button>' +
+            (canTouch ? '<button type="button" data-del="' + p.id + '" data-title="' + esc(p.title) + '">휴지통</button>' : '');
         return '<li><div class="adm-mine__t">' + badge + '<span>' + esc(p.title) + '</span></div>' +
           '<div class="adm-mine__m"><span>' + BOARD_LABEL[p.board] + ' · ' + dayFmt.format(new Date(p.published_at)) +
           (p.author_name ? ' · <span class="adm-mine__by">' + esc(p.author_name) + '</span>' : '') + '</span>' + actions + '</div></li>';
@@ -1327,17 +1349,134 @@
     if (state.dirty) { autosaveNow(); e.preventDefault(); e.returnValue = ''; }
   });
 
-  /* ---------- 로그인 ---------- */
+  /* ---------- 상담 신청함 (승인자만, 004_inquiries.sql) ----------
+     개인정보라 이 창 안에서만 보여 주고, 창을 닫거나 로그아웃하면 화면에서 지운다. 내려받기 기능은 두지 않는다. */
+  var inqBox = $('[data-inq-box]'), inqList = $('[data-inq-list]'), inqOpenBtn = $('[data-inq-open]'), inqFilter = 'new';
+  var INQ_AREA = { green: '이민비자·영주권', nonimm: '비이민비자', citizen: '시민권', defense: '추방재판·이민구제', etc: '기타' };
+  var INQ_CONTACT = { phone: '전화', kakao: '카카오톡', email: '이메일' };
+  var INQ_FIELDS = 'id,created_at,name,phone_cc,phone,email,contact_pref,kakao_id,country,area,mode,preferred_time,message,status,handled_at';
+  function inqMissing(err) {
+    var m = (err && err.message) || '', c = (err && err.code) || '';
+    return c === '42P01' || c === 'PGRST205' || /relation .* does not exist|Could not find the table/i.test(m);
+  }
+  function refreshInqButton() {
+    if (!inqOpenBtn) return;
+    /* 시안(설정 없음)에서는 안내 문구만, 실제 연결에서는 승인자에게만 보인다 */
+    inqOpenBtn.hidden = LIVE && !(state.me && state.me.role === 'approver');
+    if (LIVE && !inqOpenBtn.hidden) loadInqCount();
+  }
+  function loadInqCount() {
+    var el = $('[data-inq-badge]');
+    sb.from('inquiries').select('id', { count: 'exact', head: true }).eq('status', 'new').then(function (r) {
+      var n = (r && !r.error && r.count) || 0;
+      if (el) { el.hidden = !n; el.textContent = n; }
+      var c = $('[data-inq-count]');
+      if (c) { c.hidden = !n; c.textContent = n; }
+    }, function () { /* 숫자는 못 보여도 괜찮다 */ });
+  }
+  function openInq() {
+    if (!LIVE) { toast('시연판에서는 상담 신청서가 전송되지 않습니다. 실제 사이트에서는 여기서 새 문의를 확인합니다.'); return; }
+    if (!state.me || state.me.role !== 'approver') { toast('상담 신청함은 승인 권한이 있는 분만 볼 수 있습니다.'); return; }
+    inqBox.hidden = false;
+    document.body.classList.add('is-locked');
+    loadInq();
+    setTimeout(function () { $('[data-inq-close]').focus(); }, 30);
+  }
+  function closeInq() {
+    if (!inqBox || inqBox.hidden) return;
+    inqBox.hidden = true;
+    inqList.innerHTML = '';
+    if (loginBox.hidden && pvBox.hidden) document.body.classList.remove('is-locked');
+    if (inqOpenBtn && !inqOpenBtn.hidden) inqOpenBtn.focus();
+  }
+  function setInqFilter(f) {
+    inqFilter = f;
+    $$('[data-inq-filter]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-inq-filter') === f ? 'true' : 'false'); });
+    loadInq();
+  }
+  function inqRow(q) {
+    var reach = q.contact_pref === 'kakao' ? '카카오톡 ' + (q.kakao_id || '')
+      : q.contact_pref === 'email' ? '이메일 ' + (q.email || '')
+      : '전화 ' + (q.phone_cc || '') + ' ' + (q.phone || '');
+    var meta = [
+      ['분야', INQ_AREA[q.area] || q.area],
+      ['연락 방법', reach],
+      ['전화', (q.phone_cc || '') + ' ' + (q.phone || '')],
+      ['이메일', q.email], ['카카오톡', q.kakao_id], ['사는 곳', q.country], ['상담 방식', q.mode], ['연락 받을 시간', q.preferred_time]
+    ].filter(function (m) { return m[1] && String(m[1]).trim() && m[0] !== INQ_CONTACT[q.contact_pref]; });
+    var msg = q.message || '', short = msg.length > 80 ? msg.slice(0, 80) + '…' : msg;
+    var done = q.status === 'handled';
+    return '<li class="inq__item' + (done ? ' is-done' : '') + '">' +
+      '<div class="inq__head"><b>' + esc(q.name) + '</b>' +
+      (done ? '<span class="st st--live">처리함</span>' : '<span class="st st--review">새 신청</span>') +
+      '<span class="inq__time">' + esc(laLabel(q.created_at)) + '</span></div>' +
+      '<dl class="inq__meta">' + meta.map(function (m) { return '<div><dt>' + m[0] + '</dt><dd>' + esc(m[1]) + '</dd></div>'; }).join('') + '</dl>' +
+      '<details class="inq__msg"><summary>' + esc(short) + '</summary><p>' + esc(msg) + '</p></details>' +
+      '<div class="inq__act">' + (done
+        ? '<span>' + (q.handled_at ? esc(laLabel(q.handled_at)) + ' 처리' : '') + '</span><button type="button" class="adm-link" data-inq-undo="' + esc(q.id) + '">새 신청으로 되돌리기</button>'
+        : '<button type="button" class="adm-btn" data-inq-done="' + esc(q.id) + '">처리함으로 표시</button>') + '</div></li>';
+  }
+  function loadInq() {
+    if (!LIVE || !state.me || inqBox.hidden) return;
+    inqList.innerHTML = '<li class="inq__empty">불러오는 중…</li>';
+    var q = sb.from('inquiries').select(INQ_FIELDS).order('created_at', { ascending: false }).limit(100);
+    if (inqFilter === 'new') q = q.eq('status', 'new');
+    q.then(function (res) {
+      if (res.error) {
+        inqList.innerHTML = '<li class="inq__empty">' + esc(inqMissing(res.error)
+          ? '상담 신청함 데이터베이스(004_inquiries.sql)가 아직 적용되지 않았습니다. 제작사에 알려 주세요.'
+          : '상담 신청을 불러오지 못했습니다. ' + errText(res.error).text) + '</li>';
+        return;
+      }
+      var items = res.data || [];
+      inqList.innerHTML = items.length ? items.map(inqRow).join('')
+        : '<li class="inq__empty">' + (inqFilter === 'new' ? '새 상담 신청이 없습니다.' : '상담 신청이 없습니다.') + '</li>';
+      loadInqCount();
+    }, function (err) { inqList.innerHTML = '<li class="inq__empty">' + esc(errText(err).text) + '</li>'; });
+  }
+  function markInq(id, status) {
+    sb.from('inquiries').update({ status: status }).eq('id', id).select('id').then(function (res) {
+      if (res.error) { fail('바꾸지 못했습니다.', res.error); return; }
+      if (!res.data || !res.data.length) { toast('바꾸지 못했습니다. 다시 열어 주세요.'); return; }
+      toast(status === 'handled' ? '처리함으로 표시했습니다.' : '새 신청으로 되돌렸습니다.');
+      loadInq();
+    }, function (err) { fail('바꾸지 못했습니다.', err); });
+  }
+  if (inqBox) {
+    if (inqOpenBtn) inqOpenBtn.addEventListener('click', openInq);
+    $('[data-inq-close]').addEventListener('click', closeInq);
+    inqBox.addEventListener('click', function (e) { if (e.target === inqBox) closeInq(); });
+    $$('[data-inq-filter]').forEach(function (b) { b.addEventListener('click', function () { setInqFilter(b.getAttribute('data-inq-filter')); }); });
+    inqList.addEventListener('click', function (e) {
+      var d = e.target.closest('[data-inq-done]'), u = e.target.closest('[data-inq-undo]');
+      if (d) markInq(d.getAttribute('data-inq-done'), 'handled');
+      if (u) markInq(u.getAttribute('data-inq-undo'), 'new');
+    });
+    document.addEventListener('keydown', function (e) {
+      if (inqBox.hidden) return;
+      if (e.key === 'Escape') closeInq();
+      else if (e.key === 'Tab') trapTab(e, inqBox);
+    });
+  }
+
+  /* ---------- 로그인 (이메일 + 비밀번호 → 인증 앱 6자리) ---------- */
   var loginBox = $('[data-login]'), loginForm = $('[data-login-form]'), loginErr = $('[data-login-err]'), keepBox = $('[data-login-keep]');
+  var mfaForm = $('[data-mfa-form]'), mfaErr = $('[data-mfa-err]');
+  var mfa = { factorId: null, user: null, row: null };
   function showLogin(msg) {
+    closeInq();
     loginBox.hidden = false;
+    loginForm.hidden = false;
+    mfaForm.hidden = true;
+    mfa.factorId = null;
     document.body.classList.add('is-locked');
     loginErr.textContent = msg || '';
     if (keepBox) keepBox.checked = keepLogin();
     setTimeout(function () { loginForm.elements.id.focus(); }, 30);
   }
   function hideLogin() { loginBox.hidden = true; if (pvBox.hidden) document.body.classList.remove('is-locked'); }
-  /* 로그인 실패가 이어지면 이 브라우저에서 잠시 막는다 (서버도 따로 횟수를 제한한다) */
+  /* 로그인 실패가 이어지면 이 브라우저에서 잠시 막는다. 이 브라우저에서만 막는 것이고,
+     실제 횟수 제한은 Supabase 인증 서버가 한다(대시보드 설정, _build/supabase/README.md) */
   var FAIL_LIMIT = 5, LOCK_MS = 5 * 60000;
   function failState() { try { return JSON.parse(sget(ls(), FAIL_KEY) || '{}') || {}; } catch (e) { return {}; } }
   function lockedFor() { var f = failState(); return f.until && f.until > Date.now() ? f.until - Date.now() : 0; }
@@ -1348,6 +1487,7 @@
     sset(ls(), FAIL_KEY, JSON.stringify(f));
     return f;
   }
+  /* 1) 편집자 목록에 있는지(비밀번호만 확인한 로그인으로도 자기 정보는 읽힌다) → 2) 2단계 인증 → 3) 글쓰기 화면 */
   function enter(user) {
     return sb.from('editors').select('display_name,role').eq('user_id', user.id).maybeSingle().then(function (res) {
       if (res.error && missingColumn(res.error)) { state.me = null; showLogin(MIGRATION_MSG); return; }
@@ -1358,28 +1498,115 @@
         showLogin('글쓰기 권한이 없는 계정입니다.');
         return;
       }
-      state.me = { id: user.id, name: res.data.display_name || user.email, role: res.data.role === 'approver' ? 'approver' : 'author' };
-      state.idleOut = false;
-      $('[data-me-name]').textContent = state.me.name + (state.me.role === 'approver' ? ' · 승인' : ' · 작성');
-      $('[data-logout]').hidden = false;
-      touch(true);
-      hideLogin();
-      refreshButtons();
-      loadMine();
-      loadGoal();
-      /* 다시 로그인한 경우: 쓰던 내용을 서버 내용으로 덮지 않는다 */
-      if (state.dirty || state.editingId) { if (state.dirty) toast('다시 로그인했습니다. 쓰던 내용 그대로 저장할 수 있습니다.', 5000); return; }
-      var id = parseInt(new URLSearchParams(location.search).get('id') || '', 10);
-      if (id) loadPost(id); else offerRestore(null);
+      return requireMfa(user, res.data);
     }, function () { showLogin('인터넷 연결을 확인해 주세요.'); });
+  }
+  function mfaErrText(err) {
+    var m = (err && err.message) || '', st = err && err.status;
+    if (/JWT|refresh token|not authenticated/i.test(m)) return '로그인이 끝났습니다. 처음부터 다시 로그인해 주세요.';
+    if (st === 429 || /rate limit|too many requests/i.test(m)) return '시도가 너무 많습니다. 잠시 뒤 다시 시도해 주세요.';
+    if (/invalid.*(code|totp)|code.*(invalid|expired)|expired/i.test(m)) return '코드가 맞지 않거나 시간이 지났습니다. 앱에 새로 나온 6자리 숫자를 넣어 주세요.';
+    if (/not enabled|disabled/i.test(m)) return '2단계 인증(TOTP)이 꺼져 있습니다. 제작사에 알려 주세요(대시보드 → Authentication → Multi-Factor).';
+    if (/maximum|too many.*factor/i.test(m)) return '등록된 인증 기기가 너무 많습니다. 제작사에 알려 주세요.';
+    if (/AAL2 required|aal2/i.test(m)) return '이미 등록된 인증 앱이 있습니다. 그 앱의 6자리 숫자를 넣어 주세요.';
+    return errText(err).text || '다시 시도해 주세요.';
+  }
+  function requireMfa(user, row) {
+    return sb.auth.mfa.getAuthenticatorAssuranceLevel().then(function (r) {
+      if (r.error) throw r.error;
+      if (r.data && r.data.currentLevel === 'aal2') { finishEnter(user, row); return; }
+      return sb.auth.mfa.listFactors().then(function (f) {
+        if (f.error) throw f.error;
+        var all = ((f.data && f.data.all) || []).filter(function (x) { return x.factor_type === 'totp'; });
+        var ok = all.filter(function (x) { return x.status === 'verified'; })[0];
+        if (ok) { showMfa(user, row, ok.id, null); return; }
+        /* 등록하다 만 인증 기기(확인 코드를 넣지 않은 것)는 지우고 새로 만든다 */
+        return Promise.all(all.map(function (x) { return sb.auth.mfa.unenroll({ factorId: x.id }); })).then(function () {
+          return sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: '글쓰기 화면 ' + rid() });
+        }).then(function (en) {
+          if (en.error) throw en.error;
+          showMfa(user, row, en.data.id, en.data.totp || {});
+        });
+      });
+    }).catch(function (err) {
+      state.me = null;
+      showLogin('2단계 인증을 준비하지 못했습니다. ' + mfaErrText(err));
+    });
+  }
+  /* totp 가 있으면 처음 등록(QR 코드), 없으면 이미 등록한 앱의 코드만 묻는다 */
+  function showMfa(user, row, factorId, totp) {
+    mfa.user = user; mfa.row = row; mfa.factorId = factorId;
+    loginBox.hidden = false;
+    loginForm.hidden = true;
+    mfaForm.hidden = false;
+    document.body.classList.add('is-locked');
+    var enroll = !!totp;
+    $('[data-mfa-title]').textContent = enroll ? '인증 앱 등록' : '2단계 인증';
+    $('[data-mfa-enroll]').hidden = !enroll;
+    $('[data-mfa-help]').textContent = enroll
+      ? '등록한 뒤 앱에 나온 6자리 숫자를 넣으면 등록이 끝납니다. 다음부터는 로그인할 때마다 이 숫자를 넣습니다.'
+      : '휴대폰 인증 앱(Google Authenticator 등)에 나온 6자리 숫자를 넣어 주세요.';
+    var qr = $('[data-mfa-qr]');
+    if (enroll) {
+      var src = totp.qr_code || '';
+      /* 2.45 는 'data:image/svg+xml;utf-8,<svg…>' 처럼 SVG 글자를 그대로 붙여 준다('#' 등이 있으면 그림이 깨질 수 있다).
+         SVG 글자 부분만 골라 다시 인코딩한다. 예전 버전처럼 SVG 글자만 오는 경우도 받는다 */
+      var raw = src.indexOf('data:') === 0 ? src.slice(src.indexOf(',') + 1) : src;
+      if (raw.charAt(0) === '<') src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(raw);
+      qr.hidden = !src;
+      if (src) qr.src = src;
+      $('[data-mfa-secret]').textContent = totp.secret || '';
+    } else {
+      qr.removeAttribute('src');
+      $('[data-mfa-secret]').textContent = '';
+    }
+    mfaErr.textContent = '';
+    mfaForm.elements.code.value = '';
+    setTimeout(function () { mfaForm.elements.code.focus(); }, 30);
+  }
+  mfaForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var code = (mfaForm.elements.code.value || '').replace(/\D/g, '');
+    if (code.length !== 6) { mfaErr.textContent = '인증 앱에 나온 6자리 숫자를 넣어 주세요.'; return; }
+    if (!mfa.factorId) { showLogin('처음부터 다시 로그인해 주세요.'); return; }
+    var btn = $('[data-mfa-btn]');
+    btn.disabled = true; btn.textContent = '확인 중…';
+    sb.auth.mfa.challengeAndVerify({ factorId: mfa.factorId, code: code }).then(function (r) {
+      btn.disabled = false; btn.textContent = '확인';
+      if (r.error) { mfaErr.textContent = mfaErrText(r.error); mfaForm.elements.code.select(); return; }
+      mfaForm.elements.code.value = '';
+      sdel(ls(), FAIL_KEY);
+      finishEnter(mfa.user, mfa.row);
+    }, function () { btn.disabled = false; btn.textContent = '확인'; mfaErr.textContent = '인터넷 연결을 확인해 주세요.'; });
+  });
+  $('[data-mfa-cancel]').addEventListener('click', function () {
+    sb.auth.signOut({ scope: 'local' }).then(function () { showLogin('로그아웃했습니다. 다른 계정으로 로그인할 수 있습니다.'); });
+  });
+  function finishEnter(user, row) {
+    state.me = { id: user.id, name: row.display_name || user.email, role: row.role === 'approver' ? 'approver' : 'author' };
+    state.idleOut = false;
+    mfa.user = null; mfa.row = null; mfa.factorId = null;
+    $('[data-me-name]').textContent = state.me.name + (state.me.role === 'approver' ? ' · 승인' : ' · 작성');
+    $('[data-logout]').hidden = false;
+    touch(true);
+    hideLogin();
+    refreshButtons();
+    refreshInqButton();
+    loadMine();
+    loadGoal();
+    /* 다시 로그인한 경우: 쓰던 내용을 서버 내용으로 덮지 않는다 */
+    if (state.dirty || state.editingId) { if (state.dirty) toast('다시 로그인했습니다. 쓰던 내용 그대로 저장할 수 있습니다.', 5000); return; }
+    var id = parseInt(new URLSearchParams(location.search).get('id') || '', 10);
+    if (id) loadPost(id); else offerRestore(null);
   }
   loginForm.addEventListener('submit', function (e) {
     e.preventDefault();
     var wait = lockedFor();
     if (wait) { loginErr.textContent = '로그인을 여러 번 실패해 잠시 막았습니다. ' + Math.ceil(wait / 60000) + '분 뒤에 다시 시도해 주세요.'; return; }
     var id = loginForm.elements.id.value.trim(), pw = loginForm.elements.pw.value;
-    if (!id || !pw) { loginErr.textContent = '아이디와 비밀번호를 입력해 주세요.'; return; }
-    var email = id.indexOf('@') >= 0 ? id : (LOGIN_ALIASES[id.toLowerCase()] || id + '@' + LOGIN_DOMAIN);
+    if (!id || !pw) { loginErr.textContent = '이메일과 비밀번호를 입력해 주세요.'; return; }
+    var email = id.indexOf('@') >= 0 ? id : (LOGIN_DOMAIN ? id + '@' + LOGIN_DOMAIN : '');
+    if (!email) { loginErr.textContent = '이메일 주소를 @ 까지 모두 넣어 주세요.'; return; }
     /* 로그인 유지 여부를 먼저 정하고, 반대쪽 저장소에 남은 로그인 정보는 지운다 */
     var keep = !!(keepBox && keepBox.checked);
     sset(ls(), KEEP_KEY, keep ? '1' : '0');
@@ -1394,27 +1621,48 @@
           var f = noteFail();
           loginErr.textContent = f.until && f.until > Date.now()
             ? '로그인을 여러 번 실패해 ' + Math.ceil((f.until - Date.now()) / 60000) + '분 동안 막았습니다.'
-            : '아이디 또는 비밀번호가 맞지 않습니다.' + (FAIL_LIMIT - f.n <= 2 ? ' (' + (FAIL_LIMIT - f.n) + '번 더 틀리면 잠시 로그인할 수 없습니다)' : '');
+            : '이메일 또는 비밀번호가 맞지 않습니다.' + (FAIL_LIMIT - f.n <= 2 ? ' (' + (FAIL_LIMIT - f.n) + '번 더 틀리면 잠시 로그인할 수 없습니다)' : '');
           return;
         }
         loginErr.textContent = '로그인하지 못했습니다. ' + res.error.message;
         return;
       }
-      sdel(ls(), FAIL_KEY);
       loginForm.elements.pw.value = '';
       enter(res.data.user);
     }, function () { btn.disabled = false; btn.textContent = '로그인'; loginErr.textContent = '인터넷 연결을 확인해 주세요.'; });
   });
+
+  /* ---------- 로그아웃 ----------
+     로그아웃 버튼: 이 계정의 모든 기기 로그인을 끊는다(scope 'global'). 다른 기기도 다시 로그인해야 한다.
+       (이미 받아 둔 접속 토큰은 길게는 1시간 동안 남을 수 있다. Supabase 구조상 그렇다)
+     자동 로그아웃(60분)·권한 없는 계정·2단계 인증 취소: 'local'. 이 브라우저의 로그인만 서버에서 끊고 다른 기기는 그대로 둔다.
+       자리를 비운 것만으로 휴대폰 등 다른 기기까지 끊으면 불편하고, 이 브라우저의 로그인은 서버에서도 끊기므로 충분하다.
+     자동 보관한 쓰던 글: 로그아웃 버튼을 누르면 지울지 묻는다(기본: 지우기. 여럿이 쓰는 컴퓨터에 글이 남지 않게). */
+  function autosaveKeys() {
+    var st = ls(), out = [];
+    try { for (var i = 0; st && i < st.length; i++) { var k = st.key(i); if (k && k.indexOf(AUTOSAVE_PREFIX) === 0) out.push(k); } } catch (e) { /* 무시 */ }
+    return out;
+  }
   $('[data-logout]').addEventListener('click', function () {
     if (!okToLeave()) return;
+    var keys = autosaveKeys();
+    if (keys.length && window.confirm('이 컴퓨터에 저장하지 않은 쓰던 글이 ' + keys.length + '개 보관되어 있습니다. 지울까요?\n\n[확인] 지우기 (여럿이 쓰는 컴퓨터라면 이쪽)\n[취소] 남겨 두기 (다음에 이 컴퓨터에서 로그인하면 불러올 수 있습니다)')) {
+      keys.forEach(function (k) { sdel(ls(), k); });
+    }
     state.me = null;
-    sb.auth.signOut({ scope: 'local' }).then(function () {
+    closeInq();
+    var done = function () {
       state.dirty = false;
       $('[data-logout]').hidden = true;
       $('[data-me-name]').textContent = '로그아웃됨';
+      refreshInqButton();
       resetForm();
-      showLogin('로그아웃했습니다.');
-    });
+      showLogin('로그아웃했습니다. 이 계정으로 로그인한 다른 기기도 로그아웃됩니다.');
+    };
+    sb.auth.signOut({ scope: 'global' }).then(function (r) {
+      /* 서버에 닿지 못했으면 이 브라우저에서라도 로그인 정보를 지운다 */
+      return r && r.error ? sb.auth.signOut({ scope: 'local' }) : r;
+    }).then(done, function () { authStorage.removeItem(AUTH_KEY); done(); });
   });
 
   /* ---------- 오래 쓰지 않으면 자동 로그아웃 (60분) ---------- */
@@ -1430,8 +1678,9 @@
     state.me = null;
     $('[data-logout]').hidden = true;
     $('[data-me-name]').textContent = '로그아웃됨';
+    refreshInqButton();
     showLogin('60분 동안 사용하지 않아 로그아웃했습니다. 쓰던 내용은 그대로 있으니 다시 로그인한 뒤 저장하세요.');
-    sb.auth.signOut({ scope: 'local' });
+    sb.auth.signOut({ scope: 'local' });  /* 이 브라우저의 로그인만 서버에서 끊는다 (위 '로그아웃' 설명) */
   }
 
   /* ---------- 시작 ---------- */
@@ -1447,6 +1696,7 @@
   refreshButtons();
   update();
   if (!window.DOMPurify) toast(NO_PURIFY.replace('저장하지 않았습니다', '저장할 수 없습니다').replace(' 쓰던 내용은 이 브라우저에 보관했습니다.', ''), 9000);
+  refreshInqButton();
   if (!LIVE) { offerRestore(null); return; }
   $('[data-banner-text]').innerHTML = '<b>시연판입니다.</b> 여기서 발행한 글은 시안 사이트 A·B의 게시판·업무분야 페이지에 실제로 실립니다. 시연이 끝나면 지울 수 있습니다.';
   /* 로그인 유지를 끈 경우: 예전 방식으로 남은 로그인 정보를 지우고, 60분 넘게 쓰지 않았으면 로그아웃 */
@@ -1464,6 +1714,7 @@
     state.me = null;
     $('[data-logout]').hidden = true;
     $('[data-me-name]').textContent = '로그아웃됨';
+    refreshInqButton();
     setTimeout(function () { showLogin('로그아웃되었습니다(다른 창에서 로그아웃했거나 로그인이 끝났습니다). 쓰던 내용은 그대로 있으니 다시 로그인해 주세요.'); }, 0);
   });
   setInterval(function () { if (state.me && Date.now() - lastActive > IDLE_MS) idleLogout(); }, 60000);

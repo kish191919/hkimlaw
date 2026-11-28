@@ -101,6 +101,9 @@
   opacity: 0; visibility: hidden; transform: translate(-50%, 8px); transition: opacity .2s, transform .2s, visibility .2s;
 }
 .has-drop:hover > .drop, .has-drop:focus-within > .drop { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+/* Esc로 닫은 뒤에는 초점이 메뉴 안에 있어도 접어 둔다 (mockup.js가 마우스가 떠나거나 초점이 나가면 다시 푼다) */
+.has-drop.is-shut > .drop { opacity: 0; visibility: hidden; }
+.has-drop.is-shut::after { transform: rotate(45deg); }
 .site-header--b .drop a { padding: 10px 14px; border-radius: 12px; font-size: 15px; font-weight: 600; color: var(--green-900); }
 .site-header--b .drop a::after { content: none; }
 .site-header--b .drop a:hover { background: var(--cream); color: var(--accent-text); }
